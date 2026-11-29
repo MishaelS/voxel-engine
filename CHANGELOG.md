@@ -29,6 +29,15 @@ Sections:
 - The drawn bow shows items.png's own pictures (101, 117, 133) instead of ones drawn by the game into free cells (still drawn for a texture pack whose items.png has none there).
 - `tools/build.sh` on its own does the whole release: it rebuilds every native library whose C++ sources changed since it was built (a hash of the sources beside each library, `bin/.native-<platform>.hash`) or that is missing - this OS's with its compiler, Windows' and Linux' in Docker, which it starts when it is not running - and clears the earlier versions' builds of each platform before exporting (`--keep-old` keeps them). A second run with nothing changed rebuilds no library.
 - A new game icon: an isometric grass block (icon.png; on Windows icon.ico for the game and its console wrapper, on macOS made from icon.png).
+- Creatures, boats, minecarts and dropped items of columns that are not loaded wait in the save as they are (no node, no tick, items there do not get older) and come back when their column loads, a few a frame. Before, every creature and item of the whole world was in the scene all the time. Saves stay the same.
+- Dropped items in columns that are not loaded no longer count down their 5 minutes.
+
+### Fixed
+- A world played for long (many explored columns, creatures all over it) jerked: the game tick took 10-16 ms 20 times a second and every creature of the world took frame time wherever the player was. In a test world of 1849 columns with 600 animals, 300 dropped items and 420 chests, furnaces and signs the average tick went from 10.7 ms to 4.7 ms (ticks over 10 ms: 783 of 1200 before, 1 after) and frames over 25 ms from 108 to 5 a minute:
+  - an animal in deep water with no shore within 12 blocks looked for one every tick (about a millisecond each); now once in 3 seconds, and a second apart when a shore is there;
+  - creatures out of the simulated area take no frame time (drawn where they stand, their per-frame work off) and are left out of the pushing apart;
+  - furnaces are found in a list of their own instead of going through every chest and sign of the world each tick.
+- The autosave no longer holds a frame while the level file is written (10 ms and more with many creatures and chests): it is put into text and written on a worker thread; leaving the world still waits for it.
 
 ## [0.1.2-beta] - 2026-11-28
 

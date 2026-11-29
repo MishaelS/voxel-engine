@@ -136,6 +136,7 @@ func path(file: String = "") -> String:
 
 
 func load_level() -> bool:
+	finish_writing()
 	var config := ConfigFile.new()
 	if config.load(path(LEVEL_FILE)) != OK:
 		return false
@@ -165,6 +166,7 @@ func load_level() -> bool:
 ## level file changes, the rest of it (and its folder) stays as it is.
 func rename(new_name: String) -> void:
 	name = new_name
+	finish_writing()
 	var config := ConfigFile.new()
 	if config.load(path(LEVEL_FILE)) != OK:
 		write_level()
@@ -173,9 +175,25 @@ func rename(new_name: String) -> void:
 	config.save(path(LEVEL_FILE))
 
 
-func write_level() -> void:
+## The level file being written on a worker thread (the autosave), or -1.
+var _level_task := -1
+
+
+## Waits for the level file still being written (before it is written
+## again, read or deleted).
+func finish_writing() -> void:
+	if _level_task != -1:
+		WorkerThreadPool.wait_for_task_completion(_level_task)
+		_level_task = -1
+
+
+## `in_background` (the autosave while playing): the file is put into text
+## and written on a worker thread, from a copy of the state (that took a
+## frame 10 ms and more in a world with many creatures and chests).
+func write_level(in_background: bool = false) -> void:
 	if remote:
 		return
+	finish_writing()
 	var config := ConfigFile.new()
 	config.set_value("world", "name", name)
 	config.set_value("world", "seed", world_seed)
@@ -193,9 +211,14 @@ func write_level() -> void:
 	config.set_value("world", "start_biome", start_biome)
 	config.set_value("world", "start_rules", start_rules)
 	config.set_value("world", "no_spawn", no_spawn)
-	config.set_value("state", "data", state)
 	DirAccess.make_dir_recursive_absolute(path())
-	config.save(path(LEVEL_FILE))
+	var file := path(LEVEL_FILE)
+	if in_background:
+		config.set_value("state", "data", state.duplicate(true))
+		_level_task = WorkerThreadPool.add_task(func() -> void: config.save(file), false, "Level save")
+	else:
+		config.set_value("state", "data", state)
+		config.save(file)
 
 
 ## How the world is laid out: "height" (where building stops), "sea",
@@ -244,6 +267,7 @@ static func _folder_size(dir_path: String) -> int:
 func delete() -> void:
 	if remote or folder.strip_edges() == "":
 		return # (an empty folder would be the whole saves folder)
+	finish_writing()
 	_remove_recursive(path())
 
 
