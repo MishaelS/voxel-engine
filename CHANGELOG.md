@@ -13,6 +13,8 @@ Sections:
 
 ## [Unreleased]
 
+## [0.1.5-beta] - 2026-11-29
+
 ### Changed
 
 - Smoke of burning things uses the atlas's ash frames (the speckled smoke under the flame, thinning out as it rises): torches, lit furnaces, fire, burning creatures and items, lava pops.
@@ -922,7 +924,8 @@ Sections:
 - Input actions in project settings: `move_*`, `sprint`.
 - README describing running, controls, and structure.
 
-[Unreleased]: https://github.com/MishaelS/voxel-engine/compare/v0.1.4-beta...HEAD
+[Unreleased]: https://github.com/MishaelS/voxel-engine/compare/v0.1.5-beta...HEAD
+[0.1.5-beta]: https://github.com/MishaelS/voxel-engine/compare/v0.1.4-beta...v0.1.5-beta
 [0.1.4-beta]: https://github.com/MishaelS/voxel-engine/compare/v0.1.3-beta...v0.1.4-beta
 [0.1.3-beta]: https://github.com/MishaelS/voxel-engine/compare/v0.1.2-beta...v0.1.3-beta
 [0.1.2-beta]: https://github.com/MishaelS/voxel-engine/compare/v0.1.1-beta...v0.1.2-beta
