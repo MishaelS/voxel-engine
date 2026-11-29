@@ -248,6 +248,19 @@ func rest() -> void:
 	_prev = Vector3(_x, _y, _z)
 
 
+## Out of the simulated area (EntityManager): it stands as it is, so it is
+## drawn where it stands once and then takes no frame time (its _process
+## is off) until it is simulated again.
+var dozing := false
+
+
+func doze(on: bool) -> void:
+	dozing = on
+	if on:
+		_process(0.0)
+	set_process(not on)
+
+
 func tick() -> void:
 	_prev = Vector3(_x, _y, _z)
 	age += 1

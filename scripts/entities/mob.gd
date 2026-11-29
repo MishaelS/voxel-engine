@@ -97,6 +97,10 @@ var angry := false
 
 var target: Node3D
 var _wander := Vector3.INF
+## Ticks until an animal in deep water with no shore near looks for one again.
+var _shore_wait := 0
+const SHORE_WAIT := 60
+const SHORE_RETRY := 20
 var _panic := 0
 var _attack_cooldown := 0
 var _fuse := 0
@@ -747,10 +751,16 @@ func _animal_tick(player) -> void:
 		_look_at = player.eye_position()
 		_look_ticks = randi_range(20, 60) # like the game: looks for a while
 	var stranded := _keeps_dry() and _in_deep_water()
-	if _wander == Vector3.INF and (randi_range(0, 119) == 0 or stranded):
+	_shore_wait = maxi(_shore_wait - 1, 0)
+	if _wander == Vector3.INF and (randi_range(0, 119) == 0 or (stranded and _shore_wait == 0)):
 		# (in deep water: straight for the nearest shore)
 		_wander = _shore_spot() if stranded else _wander_spot()
 		_goal_age = 0
+		if stranded:
+			# The next look for a shore waits: a few seconds when none is
+			# in reach (the search, up to 12 blocks around, every tick cost
+			# a millisecond for each animal far out in the sea).
+			_shore_wait = SHORE_WAIT if _wander == Vector3.INF else SHORE_RETRY
 	if _wander != Vector3.INF:
 		if _walk_over(_wander) or randi_range(0, 199) == 0:
 			_wander = Vector3.INF

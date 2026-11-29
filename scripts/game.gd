@@ -131,8 +131,9 @@ func is_saved() -> bool:
 
 
 ## Writes the changed columns and the world / player state.
-## `in_background`: the autosave (the columns are written on worker
-## threads, VoxelWorld.save_columns); leaving the world writes them here.
+## `in_background`: the autosave (the columns and the level file are
+## written on worker threads, VoxelWorld.save_columns and
+## WorldSave.write_level); leaving the world writes them here.
 func save_game(in_background: bool = false) -> void:
 	if not is_saved():
 		return
@@ -150,7 +151,7 @@ func save_game(in_background: bool = false) -> void:
 	if not others.is_empty():
 		save.state["net_players"] = others
 	save.last_played = int(Time.get_unix_time_from_system())
-	save.write_level()
+	save.write_level(in_background)
 
 
 var _quitting := false

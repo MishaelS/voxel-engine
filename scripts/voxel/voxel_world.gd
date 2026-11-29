@@ -874,6 +874,10 @@ func _add_column(job: GenerationJob) -> void:
 		_mesh_scan_needed = true # (not lit yet: nothing to mesh while playing)
 	if remote:
 		apply_network_blocks(Net.take_waiting_changes(job.column)) # changed while it was on its way
+	else:
+		# The creatures and dropped items that waited for this column.
+		entities.column_loaded(job.column)
+		items.column_loaded(job.column)
 
 
 func _unload_column(column: Vector2i) -> void:
@@ -1408,6 +1412,10 @@ func is_inside(pos: Vector3i) -> bool:
 	return _chunks.has(chunk_coord_of(pos))
 
 
+func is_column_loaded(column: Vector2i) -> bool:
+	return _columns.has(column)
+
+
 ## Block at a world position; AIR where no chunk is loaded.
 func get_block(pos: Vector3i) -> int:
 	# Called very often: chunk and index worked out inline (chunks are 16^3).
@@ -1846,10 +1854,26 @@ func block_entity(pos: Vector3i) -> Dictionary:
 	return _block_entities[pos]
 
 
+## The furnaces among the block entities, listed again once a second and
+## when their number changed (going through every chest and sign of the
+## world each tick grew with the world).
+var _furnaces: Array[Vector3i] = []
+var _furnaces_of := -1
+var _furnaces_age := 0
+
+
 func _tick_block_entities() -> void:
-	for pos: Vector3i in _block_entities.keys():
-		var entity: Dictionary = _block_entities[pos]
-		if entity.type != "furnace" or not is_inside(pos) or not is_simulated_column(Vector2i(pos.x >> 4, pos.z >> 4)):
+	_furnaces_age += 1
+	if _furnaces_of != _block_entities.size() or _furnaces_age >= 20:
+		_furnaces_of = _block_entities.size()
+		_furnaces_age = 0
+		_furnaces.clear()
+		for pos: Vector3i in _block_entities:
+			if _block_entities[pos].type == "furnace":
+				_furnaces.append(pos)
+	for pos in _furnaces:
+		var entity: Dictionary = _block_entities.get(pos, {})
+		if entity.get("type", "") != "furnace" or not is_inside(pos) or not is_simulated_column(Vector2i(pos.x >> 4, pos.z >> 4)):
 			continue
 		_tick_furnace(pos, entity)
 

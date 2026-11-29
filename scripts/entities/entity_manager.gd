@@ -4,6 +4,13 @@ extends Node3D
 ## every game tick (TickLoop, Phase.ENTITIES) while the ground under them is
 ## loaded, and saves / loads them with the world.
 ## Entity types are registered by name in TYPES (the save keeps the name).
+##
+## Only the entities of loaded columns are here as nodes. One whose column
+## is not loaded waits as its saved state (`_parked`, by column) and comes
+## back when the column loads: a world played for long has creatures all
+## over it, and every one of them cost a node, a turn in every tick and a
+## frame's _process wherever the player was. Those in loaded columns out of
+## the simulated area stand still and take no frame time (Entity.doze).
 
 ## Type name -> script. Add new entity types here.
 const TYPES := {
@@ -12,6 +19,11 @@ const TYPES := {
 
 var world: VoxelWorld
 var _entities: Array[Entity] = []
+## Column -> the saved states of the entities waiting there for it to load.
+var _parked := {}
+## States whose column has loaded, made into entities a few a frame.
+var _waking: Array[Dictionary] = []
+const WAKES_PER_FRAME := 3
 ## Natural mob spawning around the player.
 var spawner: MobSpawner
 
@@ -127,6 +139,67 @@ func clear() -> void:
 	for entity in _entities:
 		entity.queue_free()
 	_entities.clear()
+	_parked.clear()
+	_waking.clear()
+
+
+# --- Entities of columns not loaded ------------------------------------------------
+
+static func column_of(position: Vector3) -> Vector2i:
+	return Vector2i(floori(position.x) >> 4, floori(position.z) >> 4)
+
+
+func parked_count() -> int:
+	var total := _waking.size()
+	for states: Array in _parked.values():
+		total += states.size()
+	return total
+
+
+func _park_state(state: Dictionary) -> void:
+	var column := column_of(state.get("position", Vector3.ZERO))
+	if not _parked.has(column):
+		_parked[column] = []
+	(_parked[column] as Array).append(state)
+
+
+## An entity whose column is not loaded (it walked out, or the column went
+## behind the player) is put away as its saved state. One riding a creature
+## goes with it (a spider jockey's skeleton is in the spider's state); what
+## a player rides stays (it may run ahead of the columns being made).
+func _park(entity: Entity) -> void:
+	if entity.is_dead() or entity.type_name() == "fishing_bobber":
+		return
+	var player := world.player as Player
+	if (player and player.vehicle == entity) or entity.remote_rider != 0:
+		return
+	if entity.vehicle is Mob and is_instance_valid(entity.vehicle) and not entity.vehicle.removed:
+		return
+	_park_state(entity.save_state())
+	if entity is Mob and entity.rider is Mob and is_instance_valid(entity.rider) and entity.rider.vehicle == entity:
+		entity.rider.removed = true
+	entity.removed = true
+
+
+## VoxelWorld: a column has loaded; what waited there comes back.
+func column_loaded(column: Vector2i) -> void:
+	if _parked.has(column):
+		_waking.append_array(_parked[column])
+		_parked.erase(column)
+
+
+func _process(_delta: float) -> void:
+	var made := 0
+	while made < WAKES_PER_FRAME and not _waking.is_empty():
+		var state: Dictionary = _waking.pop_back()
+		if not world.is_column_loaded(column_of(state.get("position", Vector3.ZERO))):
+			_park_state(state) # (gone again before its turn)
+			continue
+		var entity := create(state.get("type", ""))
+		if entity:
+			spawn(entity, state.get("position", Vector3.ZERO))
+			entity.load_state(state)
+			made += 1
 
 
 ## Time of the last tick by entity type, and "spawner" (microseconds), for
@@ -149,6 +222,7 @@ func _tick(tick_index: int) -> void:
 	tick_times["spawner"] = Time.get_ticks_usec() - started
 	var players := world.player_positions(false)
 	var carts: Array[Minecart] = []
+	var near: Array[Mob] = [] # the creatures of the simulated area (_push_apart)
 	var i := 0
 	while i < _entities.size():
 		var entity := _entities[i]
@@ -161,17 +235,27 @@ func _tick(tick_index: int) -> void:
 		elif not entity.removed and world.is_inside(Vector3i(entity.feet().floor())):
 			if not world.is_simulated(entity.feet()):
 				# Out of the simulated area: waits as it is (the modern
-				# game's simulation distance).
-				entity.rest()
+				# game's simulation distance), with nothing to do in a frame.
+				if not entity.dozing:
+					entity.rest()
+					entity.doze(true)
 				if turn and entity is Mob:
 					(entity as Mob).sleep_tick()
-			elif entity is Mob and not turn and (entity as Mob).can_rest(players):
-				entity.rest() # far and idle: ticked only now and then (Mob.can_rest)
 			else:
-				var before := Time.get_ticks_usec()
-				entity.tick()
-				var kind := entity.type_name()
-				tick_times[kind] = tick_times.get(kind, 0) + Time.get_ticks_usec() - before
+				if entity.dozing:
+					entity.doze(false)
+				if entity is Mob:
+					near.append(entity)
+				if entity is Mob and not turn and (entity as Mob).can_rest(players):
+					entity.rest() # far and idle: ticked only now and then (Mob.can_rest)
+				else:
+					var before := Time.get_ticks_usec()
+					entity.tick()
+					var kind := entity.type_name()
+					tick_times[kind] = tick_times.get(kind, 0) + Time.get_ticks_usec() - before
+		elif not entity.removed and not entity.puppet and not world.remote \
+				and not world.is_column_loaded(column_of(entity.feet())):
+			_park(entity)
 		if entity.removed:
 			entity.queue_free()
 			_entities.remove_at(i)
@@ -180,7 +264,7 @@ func _tick(tick_index: int) -> void:
 	if carts.size() > 1:
 		Minecart.push_carts(carts)
 	var t := Time.get_ticks_usec()
-	_push_apart()
+	_push_apart(near)
 	tick_times["push"] = Time.get_ticks_usec() - t
 
 
@@ -188,14 +272,14 @@ func _tick(tick_index: int) -> void:
 ## two whose boxes overlap get 0.05 a tick away from each other (less the
 ## farther apart they already are), so a crowd spreads out instead of
 ## standing in one spot and holding itself up. Neighbors are found by
-## 2-block cells.
-func _push_apart() -> void:
+## 2-block cells. `near`: the creatures of the simulated area (the rest
+## stand still).
+func _push_apart(near: Array[Mob]) -> void:
 	var cells := {}
 	var mobs: Array[Mob] = []
-	for entity in _entities:
-		if entity is Mob and not entity.removed and not entity.puppet and not entity.is_dead() \
-				and entity.vehicle == null and entity.rider == null:
-			var mob := entity as Mob
+	for mob in near:
+		if not mob.removed and not mob.puppet and not mob.is_dead() \
+				and mob.vehicle == null and mob.rider == null:
 			var cell := Vector2i(floori(mob._x) >> 1, floori(mob._z) >> 1)
 			if not cells.has(cell):
 				cells[cell] = []
@@ -206,10 +290,10 @@ func _push_apart() -> void:
 		var cell := Vector2i(floori(mob._x) >> 1, floori(mob._z) >> 1)
 		for dx in range(-1, 2):
 			for dz in range(-1, 2):
-				var near: Variant = cells.get(cell + Vector2i(dx, dz))
-				if near == null:
+				var close: Variant = cells.get(cell + Vector2i(dx, dz))
+				if close == null:
 					continue
-				for b: int in near:
+				for b: int in close:
 					if b <= a:
 						continue # (each pair once)
 					var other := mobs[b]
@@ -237,12 +321,17 @@ func save_state() -> Array:
 			if entity.vehicle is Mob and is_instance_valid(entity.vehicle) and not entity.vehicle.removed:
 				continue # (a spider jockey's skeleton: saved with its spider, Mob.save_state)
 			result.append(entity.save_state())
+	for states: Array in _parked.values():
+		result.append_array(states)
+	result.append_array(_waking)
 	return result
 
 
+## Every saved entity waits for its column to load (column_loaded).
 func load_state(saved: Array) -> void:
-	for state: Dictionary in saved:
-		var entity := create(state.get("type", ""))
-		if entity:
-			spawn(entity, state.get("position", Vector3.ZERO))
-			entity.load_state(state)
+	for state: Variant in saved:
+		if state is Dictionary:
+			if world.is_column_loaded(column_of(state.get("position", Vector3.ZERO))):
+				_waking.append(state)
+			else:
+				_park_state(state)

@@ -16,6 +16,9 @@ extends Node3D
 ##   stack to merge with; the light on an item is taken a few times a
 ##   second and set on its meshes only when it changed. A few hundred items
 ##   on the ground cost almost nothing (20 us an item a tick before).
+## - Only the items of loaded columns are here. One whose column is not
+##   loaded waits (`_parked`, by column: no node, no tick, not getting
+##   older) and comes back when the column loads.
 
 const GRAVITY := 0.04
 const DRAG := 0.98
@@ -36,6 +39,11 @@ var world: VoxelWorld
 var player: Player
 
 var _items: Array[Dictionary] = [] # {id, count, damage, pos, prev, vel, age, delay, node, ground, picked}
+## Column -> [[id, count, damage, position, age], ...] of the items waiting
+## there for it to load.
+var _parked := {}
+## An item is looked at for its column having gone once in this many ticks.
+const PARK_CHECK := 20
 var _rng := RandomNumberGenerator.new()
 
 
@@ -108,6 +116,7 @@ func clear() -> void:
 	for item in _items:
 		(item.node as Node).queue_free()
 	_items.clear()
+	_parked.clear()
 
 
 ## For the save: [[id, count, damage, position, age], ...].
@@ -116,9 +125,12 @@ func save_state() -> Array:
 	for item in _items:
 		if item.picked < 0:
 			result.append([item.id, item.count, item.damage, item.pos, item.age])
+	for entries: Array in _parked.values():
+		result.append_array(entries)
 	return result
 
 
+## Every saved item waits for its column to load (column_loaded).
 func load_state(saved: Array) -> void:
 	var base := Items.OLD_FIRST_ITEM
 	for entry: Variant in saved:
@@ -127,8 +139,35 @@ func load_state(saved: Array) -> void:
 			continue
 		var id := Items.from_save(entry[0], base)
 		if (entry as Array).size() >= 5 and Items.exists(id):
-			spawn(id, entry[1], entry[3], Vector3.ZERO, 0, entry[2])
-			_items.back().age = entry[4]
+			_park_entry([id, entry[1], entry[2], entry[3], entry[4]])
+	if world:
+		for column: Vector2i in _parked.keys():
+			if world.is_column_loaded(column):
+				column_loaded(column)
+
+
+func parked_count() -> int:
+	var total := 0
+	for entries: Array in _parked.values():
+		total += entries.size()
+	return total
+
+
+func _park_entry(entry: Array) -> void:
+	var column := EntityManager.column_of(entry[3])
+	if not _parked.has(column):
+		_parked[column] = []
+	(_parked[column] as Array).append(entry)
+
+
+## VoxelWorld: a column has loaded; the items that waited there lie again.
+func column_loaded(column: Vector2i) -> void:
+	if not _parked.has(column):
+		return
+	for entry: Array in _parked[column]:
+		spawn(entry[0], entry[1], entry[3], Vector3.ZERO, 0, entry[2])
+		_items.back().age = entry[4]
+	_parked.erase(column)
 
 
 # --- Simulation --------------------------------------------------------------------
@@ -151,6 +190,12 @@ func _tick(tick_index: int) -> void:
 				_items.remove_at(i)
 				continue
 		elif item.age >= LIFETIME or (item.pos as Vector3).y < Player.VOID_Y:
+			(item.node as Node).queue_free()
+			_items.remove_at(i)
+			continue
+		elif (tick_index + i) % PARK_CHECK == 0 and world and not world.is_column_loaded(EntityManager.column_of(item.pos)):
+			# Its column is not loaded (any more): it waits there.
+			_park_entry([item.id, item.count, item.damage, item.pos, item.age])
 			(item.node as Node).queue_free()
 			_items.remove_at(i)
 			continue
