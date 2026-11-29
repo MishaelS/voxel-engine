@@ -36,7 +36,7 @@ static func register(d: CommandDispatcher) -> void:
 		return names
 	var item_names := func() -> PackedStringArray:
 		var names := PackedStringArray()
-		for id in Items.catalog():
+		for id in Items.command_items():
 			names.append(Items.name_of(id))
 		return names
 	var options := OptionsArgument.new({

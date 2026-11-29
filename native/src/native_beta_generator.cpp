@@ -69,6 +69,11 @@ constexpr double POOL_STRETCH = 0.3;
 constexpr double POOL_OVER = 0.04;
 constexpr double GLACIER_LEVEL = 8.45;
 constexpr double GLACIER_FLAT = 3.0;
+// Winter far away (BetaGenerator.far_winter_temperature: the same numbers).
+constexpr double WINTER_NEAR = 1500.0;
+constexpr double WINTER_FAR = 4000.0;
+constexpr double WINTER_CUT_NEAR = 0.04;
+constexpr double WINTER_CUT_FAR = 0.36;
 const int SIDES[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
 
 inline int idx(int x, int y, int z) {
@@ -224,6 +229,10 @@ void NativeBetaGenerator::set_new_biomes(bool value) {
 	}
 }
 
+void NativeBetaGenerator::set_far_winter(bool value) {
+	far_winter = value;
+}
+
 void NativeBetaGenerator::set_layout(int new_shift, bool new_deep, int height, bool new_tall) {
 	shift = std::clamp(new_shift, 0, LEGACY_SHIFT);
 	deep = new_deep;
@@ -253,7 +262,16 @@ uint64_t NativeBetaGenerator::column_seed(int64_t cx, int64_t cz, int64_t salt) 
 }
 
 double NativeBetaGenerator::temperature(double x, double z) const {
-	return clamp01(0.62 + noise2(TEMPERATURE, x, z) * 0.9 + noise2(DETAIL, x, z) * 0.03);
+	const double temp = clamp01(0.62 + noise2(TEMPERATURE, x, z) * 0.9 + noise2(DETAIL, x, z) * 0.03);
+	if (!far_winter || temp >= 0.6)
+		return temp;
+	// BetaGenerator.far_winter_temperature: cold land only far north and south, and rare.
+	double s = std::clamp((std::abs(z) - WINTER_NEAR) / (WINTER_FAR - WINTER_NEAR), 0.0, 1.0);
+	s = s * s * (3.0 - 2.0 * s);
+	const double cut = WINTER_CUT_NEAR + (WINTER_CUT_FAR - WINTER_CUT_NEAR) * s;
+	if (temp < cut)
+		return temp / cut * 0.5;
+	return 0.5 + (temp - cut) / (0.6 - cut) * 0.1;
 }
 
 double NativeBetaGenerator::humidity(double x, double z) const {
@@ -1433,6 +1451,7 @@ void NativeBetaGenerator::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_tall", "value"), &NativeBetaGenerator::set_tall);
 	ClassDB::bind_method(D_METHOD("set_layout", "shift", "deep", "height", "tall"), &NativeBetaGenerator::set_layout);
 	ClassDB::bind_method(D_METHOD("set_new_biomes", "value"), &NativeBetaGenerator::set_new_biomes);
+	ClassDB::bind_method(D_METHOD("set_far_winter", "value"), &NativeBetaGenerator::set_far_winter);
 	ClassDB::bind_method(D_METHOD("generate_blocks", "cx", "cz"), &NativeBetaGenerator::generate_blocks);
 	ClassDB::bind_static_method("NativeBetaGenerator", D_METHOD("check_random", "seed", "count"),
 			&NativeBetaGenerator::check_random);

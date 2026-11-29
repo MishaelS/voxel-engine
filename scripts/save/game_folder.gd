@@ -10,7 +10,7 @@ const README_TEXT := "Voxel Engine: mods folder\n\nMods are not supported yet - 
 
 ## Makes the folders a player may want to fill (keeps what is there).
 static func ensure() -> void:
-	for dir: String in [WorldSave.ROOT, TexturePacks.DIR, ShaderPacks.DIR, Screenshots.FOLDER, MODS]:
+	for dir: String in [WorldSave.root, TexturePacks.DIR, ShaderPacks.DIR, Screenshots.FOLDER, MODS]:
 		DirAccess.make_dir_recursive_absolute(dir)
 	if not FileAccess.file_exists(MODS_README):
 		var file := FileAccess.open(MODS_README, FileAccess.WRITE)

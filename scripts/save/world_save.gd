@@ -15,6 +15,9 @@ extends RefCounted
 ## Without it (the game scene run directly) the world is not saved.
 
 const ROOT := "user://saves"
+## Where the worlds are (ROOT; tests point it at a folder of their own, so
+## the screens that list, make and delete worlds never see the player's).
+static var root := ROOT
 const LEVEL_FILE := "level.cfg"
 const COLUMNS_DIR := "columns"
 
@@ -53,9 +56,17 @@ var height := WorldGenerator.LEGACY_HEIGHT
 var tall_terrain := false
 ## Which biomes the generator makes: 1 - the ones worlds had before the
 ## glacier and the marshy swamp (those worlds keep their land as it was,
-## with no seams where it was not visited yet), 2 - with them (new worlds).
-const BIOMES_NOW := 2
+## with no seams where it was not visited yet), 2 - with them, 3 - and the
+## winter biomes only far to the north and south, and rare (new worlds).
+const BIOMES_NOW := 3
 var biomes := 1
+## Chosen when the world was made (Create New World > World Settings):
+## the biome the player starts in ("": wherever the spawn falls), game rules
+## set from the start (name -> value: the ones changed from their defaults)
+## and the creatures that never spawn by themselves.
+var start_biome := ""
+var start_rules := {}
+var no_spawn := PackedStringArray()
 var created := 0      # unix time
 var last_played := 0  # unix time
 ## World and player state, written by save_state(); empty for a new world.
@@ -65,7 +76,7 @@ var state := {}
 ## All saved worlds, most recently played first.
 static func list_all() -> Array[WorldSave]:
 	var worlds: Array[WorldSave] = []
-	var dir := DirAccess.open(ROOT)
+	var dir := DirAccess.open(root)
 	if dir == null:
 		return worlds
 	for folder_name in dir.get_directories():
@@ -114,14 +125,14 @@ static func _unique_folder(world_name: String) -> String:
 		base = "World"
 	var candidate := base
 	var n := 1
-	while DirAccess.dir_exists_absolute(ROOT.path_join(candidate)):
+	while DirAccess.dir_exists_absolute(root.path_join(candidate)):
 		n += 1
 		candidate = "%s_%d" % [base, n]
 	return candidate
 
 
 func path(file: String = "") -> String:
-	return ROOT.path_join(folder).path_join(file)
+	return root.path_join(folder).path_join(file)
 
 
 func load_level() -> bool:
@@ -143,6 +154,9 @@ func load_level() -> bool:
 	# high ones old.
 	terrain = config.get_value("world", "terrain", CLASSIC if height < WorldGenerator.HEIGHT else OLD)
 	biomes = config.get_value("world", "biomes", 1)
+	start_biome = config.get_value("world", "start_biome", "")
+	start_rules = config.get_value("world", "start_rules", {})
+	no_spawn = config.get_value("world", "no_spawn", PackedStringArray())
 	state = config.get_value("state", "data", {})
 	return true
 
@@ -176,6 +190,9 @@ func write_level() -> void:
 	config.set_value("world", "tall_terrain", tall_terrain)
 	config.set_value("world", "terrain", terrain)
 	config.set_value("world", "biomes", biomes)
+	config.set_value("world", "start_biome", start_biome)
+	config.set_value("world", "start_rules", start_rules)
+	config.set_value("world", "no_spawn", no_spawn)
 	config.set_value("state", "data", state)
 	DirAccess.make_dir_recursive_absolute(path())
 	config.save(path(LEVEL_FILE))
@@ -204,6 +221,26 @@ func layout() -> Dictionary:
 
 
 ## Deletes the world folder and everything in it.
+## How much the world takes on disk (bytes): its level file, pictures and
+## every saved column.
+func size_bytes() -> int:
+	return _folder_size(path())
+
+
+static func _folder_size(dir_path: String) -> int:
+	var dir := DirAccess.open(dir_path)
+	if dir == null:
+		return 0
+	var total := 0
+	for file in dir.get_files():
+		var opened := FileAccess.open(dir_path.path_join(file), FileAccess.READ)
+		if opened:
+			total += opened.get_length()
+	for sub in dir.get_directories():
+		total += _folder_size(dir_path.path_join(sub))
+	return total
+
+
 func delete() -> void:
 	if remote or folder.strip_edges() == "":
 		return # (an empty folder would be the whole saves folder)

@@ -17,7 +17,15 @@
 #   tools/build.sh --native-only       only build the native libraries (with --docker:
 #                                      Linux and Windows in Docker), no export
 #   tools/build.sh --no-zip            leave the folders, skip the zips
+#   tools/build.sh --keep-old          keep the zips of earlier versions in build/<platform>/
 #   tools/build.sh --open              show build/ in Finder / the file manager when done
+#
+# On its own (no options), it does the whole release: every native library
+# whose C++ sources changed since it was built (bin/.native-<platform>.hash)
+# or that is missing is rebuilt - this OS's with its compiler, Linux and
+# Windows in Docker, which it starts when it is not running (Docker Desktop
+# on macOS, the docker service on Linux) - then the exports, and the old
+# versions' zips and folders in build/<platform>/ are cleared first.
 #
 # Godot: $GODOT, else the editor in /Applications, else `godot` on the PATH.
 # It needs the export templates of the same version: Godot editor > Editor >
@@ -34,6 +42,7 @@ native="auto"
 docker_mode="auto"
 native_only=false
 zip_it=true
+keep_old=false
 open_after=false
 platforms=()
 while [ $# -gt 0 ]; do
@@ -46,10 +55,11 @@ while [ $# -gt 0 ]; do
 		--docker) docker_mode="yes" ;;
 		--no-docker) docker_mode="no" ;;
 		--no-zip|--app) zip_it=false ;;
+		--keep-old) keep_old=true ;;
 		--open) open_after=true ;;
 		macos|windows|linux|linux-arm64|android) platforms+=("$1") ;;
 		all) platforms=(macos windows linux linux-arm64) ;; # (Android is put aside: see below)
-		-h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+		-h|--help) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 		*) echo "Unknown option: $1 (see --help)"; exit 1 ;;
 	esac
 	shift
@@ -124,6 +134,43 @@ server_files_of() {
 	esac
 }
 docker_running() { command -v docker > /dev/null && docker info > /dev/null 2>&1; }
+
+# Starts Docker when it is installed but not running (Docker Desktop on
+# macOS and Windows, the service on Linux) and waits for it, up to 3 minutes.
+start_docker() {
+	command -v docker > /dev/null || return 1
+	docker_running && return 0
+	echo "== Starting Docker (needed for the Linux and Windows libraries)"
+	case "$host" in
+		Darwin) open -a Docker 2> /dev/null || return 1 ;;
+		Linux) systemctl --user start docker-desktop 2> /dev/null || sudo -n systemctl start docker 2> /dev/null || return 1 ;;
+		MINGW*|MSYS*|CYGWIN*) "/c/Program Files/Docker/Docker/Docker Desktop.exe" > /dev/null 2>&1 & ;;
+		*) return 1 ;;
+	esac
+	local waited=0
+	while ! docker_running; do
+		[ $waited -ge 180 ] && { echo "   Docker did not start in 3 minutes"; return 1; }
+		sleep 3
+		waited=$((waited + 3))
+	done
+	echo "   Docker is up (${waited} s)"
+}
+
+# The native library's sources as one hash (the C++ files, the CMake file,
+# the Docker toolchains): a library built from other sources is out of date.
+# Kept next to each library after it is built (bin/.native-<platform>.hash).
+sources_hash() {
+	local hasher="shasum"
+	command -v shasum > /dev/null || hasher="sha1sum"
+	find native/src native/CMakeLists.txt native/docker -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.txt" \
+		-o -name "*.cmake" -o -name "Dockerfile" \) 2> /dev/null | LC_ALL=C sort | xargs cat | $hasher | cut -d" " -f1
+}
+stamp_of() { echo "bin/.native-$1.hash"; }
+stale() { # platform: true when its library is missing or built from other sources
+	[ -f "$(native_of "$1")" ] || return 0
+	[ "$(cat "$(stamp_of "$1")" 2> /dev/null)" != "$current_sources" ]
+}
+mark_built() { echo "$current_sources" > "$(stamp_of "$1")"; }
 
 # --- Android: where its tools are ----------------------------------------------------
 # The SDK: $ANDROID_HOME / $ANDROID_SDK_ROOT, else Android Studio's default
@@ -251,17 +298,19 @@ build_native_docker() { # platforms (linux, linux-arm64, windows)
 		done' docker-build "$@"
 }
 
-# What to build: this OS's library when asked (--native, --native-only) or
-# missing; with --docker every chosen Linux/Windows platform (this OS's too)
-# goes to Docker, by default only the missing ones and only when Docker runs.
+# What to build: this OS's library when asked (--native, --native-only),
+# missing or out of date; with --docker every chosen Linux/Windows platform
+# (this OS's too) goes to Docker, by default only the missing and out of
+# date ones (Docker is started for them).
 $native_only && [ "$native" = "auto" ] && native="yes"
+current_sources="$(sources_hash)"
 host_build=false
 android_build=false
 docker_targets=()
 for platform in "${platforms[@]}"; do
 	case "$platform" in windows|linux|linux-arm64) dockerable=true ;; *) dockerable=false ;; esac
 	missing=false
-	[ -f "$(native_of "$platform")" ] || missing=true
+	stale "$platform" && missing=true
 	if [ "$platform" = "$own" ] && ! { $dockerable && [ "$docker_mode" = "yes" ]; }; then
 		if [ "$native" = "yes" ] || { [ "$native" = "auto" ] && $missing; }; then host_build=true; fi
 	elif [ "$platform" = "android" ]; then
@@ -276,28 +325,31 @@ done
 if $host_build; then
 	echo "== Native library for $own (native/, this OS's compiler)"
 	build_native_host
+	mark_built "$own"
 	echo "   -> $(native_of "$own")"
 fi
 if [ ${#docker_targets[@]} -gt 0 ]; then
-	if docker_running; then
+	if docker_running || start_docker; then
 		echo "== Native libraries in Docker: ${docker_targets[*]}"
 		build_native_docker "${docker_targets[@]}"
 		for platform in "${docker_targets[@]}"; do
 			lib="$(native_of "$platform")"
 			[ -f "$lib" ] || { echo "Missing $lib after the Docker build"; exit 1; }
+			mark_built "$platform"
 			echo "   -> $lib ($(du -h "$lib" | cut -f1))"
 		done
 	elif [ "$docker_mode" = "yes" ]; then
-		echo "Docker is not running (start Docker Desktop): --docker needs it"
+		echo "Docker is not running and could not be started: --docker needs it"
 		exit 1
 	else
-		echo "== Docker is not running: no native library for ${docker_targets[*]} (start Docker to build them)"
+		echo "== No Docker: the native library for ${docker_targets[*]} stays as it is (missing: the slower GDScript fallback)"
 	fi
 fi
 if $android_build; then
 	if ndk="$(android_ndk)"; then
 		echo "== Native library for android (native/, the NDK in $ndk)"
 		build_native_android "$ndk"
+		mark_built android
 		echo "   -> $(native_of android) ($(du -h "$(native_of android)" | cut -f1))"
 	else
 		echo "== No Android NDK: no native library for android (BUILDING.md says how to install it)"
@@ -392,6 +444,11 @@ for platform in "${platforms[@]}"; do
 	out_dir="$ROOT/build/$platform"
 	stage="$out_dir/$game_name"
 	log="build/export-$platform.log"
+	if ! $keep_old && [ -d "$out_dir" ]; then
+		# The earlier versions' builds of this platform go (--keep-old keeps them).
+		find "$out_dir" -mindepth 1 -maxdepth 1 \( -name "*.zip" -o -name "*.apk" -o -name "$game_name *" \) \
+			! -name "$game_name $game_version-*" -exec rm -rf {} + 2> /dev/null
+	fi
 	rm -rf "$stage"
 	mkdir -p "$stage"
 	lib="$(native_of "$platform")"

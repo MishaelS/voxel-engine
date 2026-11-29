@@ -39,12 +39,21 @@ tools/build.sh --docker        # rebuild the Windows/Linux native libraries in D
 tools/build.sh --no-docker     # never use Docker
 tools/build.sh --native-only   # only the native libraries (add --docker for Windows/Linux), no export
 tools/build.sh --no-zip        # leave the folders unzipped
+tools/build.sh --keep-old      # keep the earlier versions' builds in build/<platform>/
 ```
 
-With Docker running, `tools/build.sh all` makes the four desktop builds with
-their native libraries (and Android's, with its tools installed). It builds the native library for the current OS when it is
-missing (its own compiler, `native/build` folder), the missing Windows and
-Linux ones in Docker, imports the project, exports each preset and zips it.
+`tools/build.sh` on its own does the whole release, nothing to prepare by
+hand: every native library that is missing or was built from other C++
+sources than now is rebuilt first - the current OS's with its own compiler
+(`native/build`), Windows' and Linux' in Docker, which it starts when it is
+not running (Docker Desktop on macOS and Windows, the docker service on
+Linux; up to 3 minutes) - then it imports the project, clears the earlier
+versions' builds of each platform, exports each preset and zips it.
+Whether a library is out of date is told by a hash of its sources
+(`native/src`, `native/CMakeLists.txt`, `native/docker`) kept beside it in
+`bin/.native-<platform>.hash`, written when it is built (commit them with
+the libraries). Without Docker the Windows and Linux libraries stay as they
+are and a note says so.
 Outputs (the `build/` folder is not in git):
 
 ```

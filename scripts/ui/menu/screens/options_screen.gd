@@ -56,6 +56,9 @@ static var _folded := {}
 static var _query := ""
 
 var _category := ""
+## Whether the category shown is the one opened next time (the Options'
+## own; not a screen's built on this one).
+var _remember_category := true
 var _body: HBoxContainer
 var _sidebar: VBoxContainer
 var _side_scroll: ScrollContainer
@@ -137,13 +140,26 @@ func _ready() -> void:
 	layout.add_child(bottom_center)
 	add_done_button()
 
+	var first := ""
+	for entry: Array in _categories():
+		if first == "":
+			first = entry[0]
+		_sidebar.add_child(_category_button(entry[0], entry[1], entry[2]))
+	if not _sidebar_buttons.has(_category):
+		_category = first
+	show_category(_category)
+
+
+## The categories of the sidebar: [id, English name, icon] each. Screens
+## built on this one (NewWorldSettingsScreen) give their own, with their
+## own _entries().
+func _categories() -> Array:
+	var result := []
 	for entry: Array in CATEGORIES:
 		if entry[0] == "world" and menu.world == null:
 			continue
-		_sidebar.add_child(_category_button(entry[0], entry[1], entry[2]))
-	if not _sidebar_buttons.has(_category):
-		_category = "general"
-	show_category(_category)
+		result.append(entry)
+	return result
 
 
 ## Centers the sidebar and list, at most MAX_LIST_WIDTH wide; a narrow
@@ -158,7 +174,8 @@ func _layout(band: Control) -> void:
 ## Shows a category's settings on the right.
 func show_category(id: String) -> void:
 	_category = id
-	_last_category = id
+	if _remember_category:
+		_last_category = id
 	_waiting_action = ""
 	for key: String in _sidebar_buttons:
 		_style_category_button(_sidebar_buttons[key], key == id)

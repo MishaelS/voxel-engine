@@ -39,7 +39,7 @@ const TYPES := {
 	"chicken": {"health": 4, "speed": 0.09, "drops": [["feather", 1, 2], ["raw_chicken", 1, 1]], "sound": "chicken"},
 	"wolf": {"health": 8, "speed": 0.12, "drops": [], "sound": "wolf"},
 	"squid": {"health": 10, "speed": 0.04, "drops": [["ink_sac", 1, 3]], "sound": "", "water": true},
-	"zombie": {"health": 20, "speed": 0.1, "hostile": true, "damage": 4, "drops": [["feather", 0, 2]], "sound": "zombie", "undead": true},
+	"zombie": {"health": 20, "speed": 0.1, "hostile": true, "damage": 4, "drops": [["rotten_flesh", 0, 2]], "sound": "zombie", "undead": true},
 	"skeleton": {"health": 20, "speed": 0.1, "hostile": true, "damage": 4, "drops": [["bone", 0, 2], ["arrow", 0, 2]], "sound": "skeleton", "undead": true},
 	"creeper": {"health": 20, "speed": 0.1, "hostile": true, "damage": 0, "drops": [["gunpowder", 0, 2]], "sound": "creeper"},
 	"spider": {"health": 16, "speed": 0.13, "hostile": true, "damage": 2, "drops": [["string", 0, 2]], "sound": "spider"},

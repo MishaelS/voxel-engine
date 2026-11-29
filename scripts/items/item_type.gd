@@ -26,6 +26,8 @@ var fuel := 0
 var places := ""
 ## What is left after eating it (the bowl of a stew), "" = nothing.
 var container := ""
+## Shown in the creative catalog (false: only given by commands, /give).
+var in_catalog := true
 
 
 static func make(item_name: String, icon_tile: int) -> ItemType:
@@ -86,6 +88,12 @@ func set_places(block_name: String) -> ItemType:
 
 func set_container(item_name: String) -> ItemType:
 	container = item_name
+	return self
+
+
+## Kept out of the creative catalog: only commands give it (/give).
+func commands_only() -> ItemType:
+	in_catalog = false
 	return self
 
 

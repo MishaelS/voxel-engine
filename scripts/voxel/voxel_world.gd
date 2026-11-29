@@ -593,12 +593,13 @@ func _search_spawn() -> Vector3:
 		_generate_now(Vector2i(0, -1))
 		_generate_now(Vector2i.ZERO)
 		return Vector3(0.5, DebugGenerator.FLOOR_Y + 1, -2.5)
+	var middle := _start_biome_column()
 	for ring in SPAWN_SEARCH_RADIUS + 1:
 		for dx in range(-ring, ring + 1):
 			for dz in range(-ring, ring + 1):
 				if maxi(absi(dx), absi(dz)) != ring:
 					continue
-				var column := Vector2i(dx, dz)
+				var column := middle + Vector2i(dx, dz)
 				_generate_now(column)
 				for local in [Vector2i(8, 8), Vector2i(4, 4), Vector2i(12, 12), Vector2i(4, 12), Vector2i(12, 4)]:
 					var x: int = column.x * 16 + local.x
@@ -608,6 +609,32 @@ func _search_spawn() -> Vector3:
 					if top >= sea_level - 1 and top_id != _water and not Blocks.family_of(top_id).ends_with("_leaves"):
 						return Vector3(x + 0.5, top + 1.0, z + 0.5) # feet on the block (not up a tree)
 	return Vector3(8.5, sea_level + 1.0, 8.5)
+
+
+## The column the spawn is looked for around: the world's middle, or the
+## nearest stretch of the biome chosen when the world was made
+## (WorldSave.start_biome; by the generator's climate, in rings of 4 columns
+## out to START_BIOME_REACH - where there is none, the middle).
+const START_BIOME_REACH := 160 # rings of 64 blocks: about 10000 blocks
+
+
+func _start_biome_column() -> Vector2i:
+	var wanted := save.start_biome if save else ""
+	if wanted == "" or not world_generator is BetaGenerator:
+		return Vector2i.ZERO
+	for ring in START_BIOME_REACH + 1:
+		for dx in range(-ring, ring + 1):
+			for dz in range(-ring, ring + 1):
+				if maxi(absi(dx), absi(dz)) != ring:
+					continue
+				var x := dx * 64 + 8
+				var z := dz * 64 + 8
+				# (well inside it: the same biome 48 blocks every way)
+				if world_generator.biome_name(x, z) == wanted and world_generator.biome_name(x + 48, z) == wanted \
+						and world_generator.biome_name(x - 48, z) == wanted and world_generator.biome_name(x, z + 48) == wanted \
+						and world_generator.biome_name(x, z - 48) == wanted:
+					return Vector2i(x >> 4, z >> 4)
+	return Vector2i.ZERO
 
 
 func _generate_now(column: Vector2i) -> void:
@@ -2956,6 +2983,11 @@ func _restore_state() -> void:
 	next_map_id = world_state.get("next_map_id", 0)
 	world_spawn = world_state.get("spawn", Vector3.INF)
 	clock.day_time = world_state.get("day_time", start_day_time)
+	# The rules chosen when the world was made, then the ones saved since.
+	if save:
+		for rule_name: String in save.start_rules:
+			if GameRules.rules.has(rule_name):
+				GameRules.rules[rule_name].set.call(self, save.start_rules[rule_name])
 	var rules: Dictionary = world_state.get("rules", {})
 	for rule_name: String in rules:
 		if GameRules.rules.has(rule_name):

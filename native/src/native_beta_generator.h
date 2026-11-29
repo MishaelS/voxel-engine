@@ -50,6 +50,7 @@ private:
 	int32_t biome_top[11] = {}, biome_filler[11] = {}, biome_trees[11] = {};
 	uint8_t biome_cold[11] = {};
 	bool new_biomes = false;
+	bool far_winter = false;
 	// Per block id.
 	std::vector<uint8_t> collides, liquid, opaque, grass_named, leaves;
 
@@ -116,6 +117,7 @@ public:
 	// layer under it (`deep`).
 	void set_layout(int shift, bool deep, int height, bool tall);
 	void set_new_biomes(bool value);
+	void set_far_winter(bool value);
 	godot::PackedInt32Array generate_blocks(int cx, int cz) const;
 
 	// For checking: Godot's own generator against ours (seed, then a mix of

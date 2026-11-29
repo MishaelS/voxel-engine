@@ -220,16 +220,29 @@ func _surface(x: int, z: int) -> int:
 
 
 func _choose(category: String, pos: Vector3i) -> String:
+	var weights := {}
 	match category:
 		"water":
-			return "squid"
+			weights = {"squid": 1}
 		"animal":
-			var weights: Dictionary = ANIMALS.duplicate()
+			weights = ANIMALS.duplicate()
 			if world.biome_at(pos.x, pos.z) in WOLF_BIOMES:
 				weights["wolf"] = WOLF_WEIGHT
-			return _weighted(weights)
 		_:
-			return _weighted(MONSTERS)
+			weights = MONSTERS.duplicate()
+	# The creatures switched off when the world was made (WorldSave.no_spawn).
+	if world.save:
+		for off: String in world.save.no_spawn:
+			weights.erase(off)
+	return _weighted(weights) if not weights.is_empty() else ""
+
+
+## Every creature that spawns by itself (Create New World > Mob Spawning).
+static func natural_types() -> PackedStringArray:
+	var names := PackedStringArray(MONSTERS.keys())
+	names.append_array(PackedStringArray(ANIMALS.keys()))
+	names.append_array(PackedStringArray(["wolf", "squid"]))
+	return names
 
 
 ## A name picked by weight ({name: weight}).

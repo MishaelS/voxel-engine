@@ -1,12 +1,13 @@
 class_name SelectWorldScreen
 extends MenuScreen
 ## "Select World", like the classic game: the saved worlds (most recently
-## played first) with name, folder, last played date and game mode. Click
-## selects, double click plays. Buttons: Play Selected World, Create New
-## World; Rename, Delete (asks first) and a wide Cancel (Beta's widths).
+## played first) with name, folder, last played date, size on disk and game
+## mode. Click selects, double click plays. Buttons: Play Selected World,
+## Create New World; a folder button (shows the worlds' folder in the file
+## manager), Rename, Delete (asks first) and a wide Cancel.
 ## Each world shows its picture on the left (WorldIcon; ours).
 
-const ENTRY_WIDTH := 220 * UiTheme.PIXEL
+const ENTRY_WIDTH := 300 * UiTheme.PIXEL
 const ENTRY_HEIGHT := 36 * UiTheme.PIXEL
 const MODE_NAMES := ["Survival", "Creative"]
 
@@ -43,12 +44,19 @@ func build() -> void:
 		["Play Selected World", func() -> void: _play_selected()],
 		["Create New World", func() -> void: menu.push(CreateWorldScreen.new(on_play))],
 	])
-	var small := (UiTheme.HALF_BUTTON - COLUMN_GAP) / 2.0
+	var small := (UiTheme.HALF_BUTTON - UiTheme.BUTTON_HEIGHT - COLUMN_GAP * 2) / 2.0
 	var bottom := add_bottom_row([
 		["Rename", func() -> void: _rename_selected(), small],
 		["Delete", func() -> void: _ask_delete(), small],
 		["Cancel", func() -> void: menu.back()],
 	])
+	# The folder button, first in the row: the worlds' folder in the file manager.
+	var folder := UiIcons.button(UiIcons.FOLDER, "Open the worlds folder", func() -> void:
+		DirAccess.make_dir_recursive_absolute(WorldSave.root)
+		OS.shell_show_in_file_manager(ProjectSettings.globalize_path(WorldSave.root)))
+	var bottom_row := bottom[0].get_parent()
+	bottom_row.add_child(folder)
+	bottom_row.move_child(folder, 0)
 	_play = top[0]
 	_rename = bottom[0]
 	_delete = bottom[1]
@@ -82,7 +90,7 @@ func _make_entry(save: WorldSave, index: int) -> PanelContainer:
 	_name_labels.append(name_label)
 	var details := Label.new()
 	var played := Time.get_datetime_string_from_unix_time(save.last_played + _timezone_seconds(), true)
-	details.text = "%s (%s)" % [save.folder, played]
+	details.text = "%s (%s, %s)" % [save.folder, played, _size_text(save.size_bytes())]
 	details.add_theme_color_override("font_color", Color("808080"))
 	lines.add_child(details)
 	var mode := Label.new()
@@ -137,6 +145,13 @@ func _ask_delete() -> void:
 			# Rebuild the list.
 			menu.back()
 			menu.push(SelectWorldScreen.new(on_play))))
+
+
+## "13.69 MB" (or KB for a world just made).
+static func _size_text(bytes: int) -> String:
+	if bytes < 1024 * 1024:
+		return "%d KB" % ceili(bytes / 1024.0)
+	return "%.2f MB" % (bytes / 1048576.0)
 
 
 static func _timezone_seconds() -> int:

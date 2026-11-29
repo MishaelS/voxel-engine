@@ -143,8 +143,8 @@ static func _register_all() -> bool:
 
 	# Ores and mineral blocks
 	register(BlockType.cube("coal_ore", 34).set_hardness(3.0).set_tool("pickaxe", 0).set_drops([{"item": "coal"}]))
-	register(BlockType.cube("iron_ore", 33).set_hardness(3.0).set_tool("pickaxe", 1))
-	register(BlockType.cube("gold_ore", 32).set_hardness(3.0).set_tool("pickaxe", 2))
+	register(BlockType.cube("iron_ore", 33).set_hardness(3.0).set_tool("pickaxe", 1).set_drops([{"item": "raw_iron"}]))
+	register(BlockType.cube("gold_ore", 32).set_hardness(3.0).set_tool("pickaxe", 2).set_drops([{"item": "raw_gold"}]))
 	register(BlockType.cube("lapis_ore", 160).set_hardness(3.0).set_tool("pickaxe", 1)
 		.set_drops([{"item": "lapis_lazuli", "min": 4, "max": 8}]))
 	register(BlockType.cube("diamond_ore", 50).set_hardness(3.0).set_tool("pickaxe", 2).set_drops([{"item": "diamond"}]))

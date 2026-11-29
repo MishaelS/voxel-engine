@@ -258,13 +258,16 @@ func set_layout(layout: Dictionary) -> void:
 	_h = clampi(int(layout.get("upper", UPPER_HEIGHT)) / GRID_Y * GRID_Y, UPPER_HEIGHT, HEIGHT - _shift)
 	_cells = _h / GRID_Y
 	new_biomes = int(layout.get("biomes", 1)) >= 2
+	far_winter = int(layout.get("biomes", 1)) >= 3
 	for b in BIOME_NAMES.size():
 		var biome_name_key := BIOME_NAMES[b]
 		_biome_trees[b] = NEW_TREES[biome_name_key] if new_biomes and NEW_TREES.has(biome_name_key) else BIOMES[biome_name_key].trees
 	if _native:
 		_native.call("set_layout", _shift, _deep, _h, tall)
-		if _native.has_method("set_new_biomes"):
+		if _native.has_method("set_new_biomes") and (_native.has_method("set_far_winter") or not far_winter):
 			_native.call("set_new_biomes", new_biomes)
+			if _native.has_method("set_far_winter"):
+				_native.call("set_far_winter", far_winter)
 		elif new_biomes:
 			_native = null # (an older native library: the script makes the new biomes)
 
@@ -280,7 +283,34 @@ func _setup(noise: FastNoiseLite, salt: int, frequency: float, octaves: int) -> 
 # --- Climate and biomes ------------------------------------------------------------
 
 func temperature(x: float, z: float) -> float:
-	return clampf(0.62 + _temperature_noise.get_noise_2d(x, z) * 0.9 + _detail_noise.get_noise_2d(x, z) * 0.03, 0.0, 1.0)
+	var temp := clampf(0.62 + _temperature_noise.get_noise_2d(x, z) * 0.9 + _detail_noise.get_noise_2d(x, z) * 0.03, 0.0, 1.0)
+	return far_winter_temperature(temp, z) if far_winter else temp
+
+
+## Winter far away (WorldSave.biomes 3): the cold land (tundra, taiga,
+## glacier: a temperature under 0.5) is only far to the north and south of
+## the world's middle, and rare there. The climate noise's cold end is cut
+## down: where it gave cold land under 0.5, now only under a cutoff that is
+## almost nothing (WINTER_CUT_NEAR) within WINTER_NEAR blocks of z = 0 and
+## grows to WINTER_CUT_FAR beyond WINTER_FAR; what is over the cutoff
+## becomes mild land (0.5 .. 0.6). Smooth and in the same order as before,
+## so biomes still flow into each other.
+const WINTER_NEAR := 1500.0
+const WINTER_FAR := 4000.0
+const WINTER_CUT_NEAR := 0.04
+const WINTER_CUT_FAR := 0.36
+var far_winter := false
+
+
+static func far_winter_temperature(temp: float, z: float) -> float:
+	if temp >= 0.6:
+		return temp
+	var s := clampf((absf(z) - WINTER_NEAR) / (WINTER_FAR - WINTER_NEAR), 0.0, 1.0)
+	s = s * s * (3.0 - 2.0 * s)
+	var cut := WINTER_CUT_NEAR + (WINTER_CUT_FAR - WINTER_CUT_NEAR) * s
+	if temp < cut:
+		return temp / cut * 0.5
+	return 0.5 + (temp - cut) / (0.6 - cut) * 0.1
 
 
 func humidity(x: float, z: float) -> float:

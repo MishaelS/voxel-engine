@@ -2,8 +2,9 @@ class_name TitleScreen
 extends Node3D
 ## The title screen: a live, slightly blurred panorama (a floating island
 ## building itself out of a generated world) behind the logo,
-## a pulsing splash text and the main buttons (Singleplayer, Options,
-## Quit) with "Help & News" in the top left corner. Singleplayer opens the
+## a pulsing splash text and the main buttons: Singleplayer, Multiplayer and
+## Texture Packs one under another, then Options and Quit Game with a
+## square button on each side (Help & News, the language). Singleplayer opens the
 ## world list (or world creation when there are no worlds yet). Playing a
 ## world fades to black and loads the game scene, which shows the loading
 ## screen.
@@ -108,7 +109,7 @@ func _build_main() -> void:
 	logo.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	var logo_size := logo.texture.get_size()
 	# The logo and the buttons together sit in the middle of the screen.
-	var total := logo_size.y + 12 * P + UiTheme.BUTTON_HEIGHT * 2 + 4 * P
+	var total := logo_size.y + 12 * P + UiTheme.BUTTON_HEIGHT * 3 + 8 * P
 	var top := -total / 2.0
 	logo.anchor_top = 0.5
 	logo.anchor_bottom = 0.5
@@ -143,17 +144,25 @@ func _build_main() -> void:
 	_main.add_child(buttons)
 	buttons.add_child(_button("Singleplayer", UiTheme.WIDE_BUTTON, _open_singleplayer))
 	buttons.add_child(_button("Multiplayer", UiTheme.WIDE_BUTTON, func() -> void: _menu.push(MultiplayerScreen.new())))
+	buttons.add_child(_button("Texture Packs", UiTheme.WIDE_BUTTON, func() -> void: _menu.push(OptionsScreen.new("texture_packs"))))
+	# The last row: Options and Quit Game under the wide buttons, and a
+	# square button on each side of them - Help & News (the changes, the
+	# features, how to play together, the keys, the game folder) and the
+	# language.
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4 * P)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.set_anchors_preset(Control.PRESET_CENTER)
+	var side := UiTheme.BUTTON_HEIGHT + 4 * P
+	row.offset_left = -UiTheme.WIDE_BUTTON / 2.0 - side
+	row.offset_right = UiTheme.WIDE_BUTTON / 2.0 + side
+	row.offset_top = buttons.offset_top + (UiTheme.BUTTON_HEIGHT + 4 * P) * 3 + 8 * P
+	row.offset_bottom = row.offset_top + UiTheme.BUTTON_HEIGHT
+	row.add_child(UiIcons.button(UiIcons.HELP, "Help & News", func() -> void: _menu.push(HelpScreen.new())))
 	row.add_child(_button("Options...", 98 * P, func() -> void: _menu.push(OptionsScreen.new())))
 	row.add_child(_button("Quit Game", 98 * P, func() -> void: get_tree().quit()))
-	buttons.add_child(row)
-
-	# The top left corner: Help & News (the screen with the changes, the
-	# features, how to play together, the keys and the game folder).
-	var help := _help_button()
-	help.position = Vector2(2, 2) * P
-	_main.add_child(help)
+	row.add_child(UiIcons.button(UiIcons.GLOBE, "Language", func() -> void: _menu.push(OptionsScreen.new("language"))))
+	_main.add_child(row)
 	var version := Label.new()
 	version.text = "%s %s" % [ProjectSettings.get_setting("application/config/name"),
 		ProjectSettings.get_setting("application/config/version", "dev")]
@@ -234,30 +243,6 @@ func _scaled_logo() -> Texture2D:
 	var texture := ImageTexture.create_from_image(image)
 	texture.set_size_override(Vector2i(LOGO_WIDTH, roundi(image.get_height() / screen_scale)))
 	return texture
-
-
-## A small "?" button and the "Help & News" link next to it.
-func _help_button() -> Control:
-	var open_help := func() -> void: _menu.push(HelpScreen.new())
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 3 * P)
-	var mark := _button("?", UiTheme.BUTTON_HEIGHT, open_help)
-	row.add_child(mark)
-	var link := Button.new()
-	link.text = "Help & News"
-	link.flat = true
-	link.focus_mode = Control.FOCUS_NONE
-	link.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	link.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-	for state in ["hover", "pressed", "hover_pressed", "focus"]:
-		link.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	link.pressed.connect(open_help)
-	# Hovering either one lights both up.
-	for button: Button in [mark, link]:
-		button.mouse_entered.connect(func() -> void: link.add_theme_color_override("font_color", UiTheme.HOVER_TEXT_COLOR))
-		button.mouse_exited.connect(func() -> void: link.remove_theme_color_override("font_color"))
-	row.add_child(link)
-	return row
 
 
 func _button(text: String, width: float, on_pressed: Callable) -> Button:

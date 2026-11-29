@@ -13,6 +13,23 @@ Sections:
 
 ## [Unreleased]
 
+### Added
+- Create New World is laid out anew: the world's name and the seed each have a button that makes up a random one ("The Puny Cottage", a random number); the game mode and the cheats side by side; a "World Settings" button; "Create New World" and "Cancel" each a row of its own.
+- World Settings of a new world (looking like the Options: pages on the left, rows with a line and a reset arrow): World Settings - the world's type, the bonus chest, and a Starting Biome switch with a list of biomes to search (the world's spawn is then put in the nearest stretch of that biome, up to about 10000 blocks away); Game Rules - every rule as the world starts (keep inventory, weather, daylight, fire spread, mob griefing, loot, block drops, random tick speed...); Mob Spawning - which creatures spawn by themselves. Kept in the world's file.
+- Select World shows each world's size on disk ("13.69 MB") after its date, and has a folder button that shows the worlds' folder in the file manager.
+- The title screen has a Texture Packs button under Multiplayer, and a square button on each side of Options and Quit Game: Help & News on the left (it was a link in the corner), the language on the right.
+- Raw iron and raw gold (items.png 102 and 118): what iron ore and gold ore give when mined instead of the ore block (with the right pickaxe, as before), smelted into ingots; ore blocks one already has still smelt.
+- Rotten flesh (items.png 107): what zombies drop now, 0 to 2 (feathers before, Beta's); it can be eaten and heals half a heart.
+- The mist of a long rain: after a minute and a half of rain a mist rises over two minutes - the fog comes close round the player (at its thickest it ends at 30% of the view distance, no nearer than 40 blocks), pale gray, the sky sinks into it - and when the rain is over it thins out over four minutes, drawing back from the player. Only under the open sky: none in a cave.
+- A wooden hammer (items.png 144), for now only given by commands (`/give @s wooden_hammer`): no recipe, not in the creative catalog, nothing of its own to do yet. Commands offer it when typed.
+
+### Changed
+- New worlds: winter is far away and rare. Tundra, taiga and glaciers took about a quarter of the land anywhere; now there is none within 2000 blocks north or south of the world's middle, about 4% of the land 3000 to 4500 blocks away and about 7% beyond (glaciers under 1%). East and west make no difference. Worlds made before keep their land (the world's file says which biomes it has: 3 now). Native libraries rebuilt for macOS, Windows and Linux.
+- Charcoal has its own picture (items.png 91; it showed coal's).
+- The drawn bow shows items.png's own pictures (101, 117, 133) instead of ones drawn by the game into free cells (still drawn for a texture pack whose items.png has none there).
+- `tools/build.sh` on its own does the whole release: it rebuilds every native library whose C++ sources changed since it was built (a hash of the sources beside each library, `bin/.native-<platform>.hash`) or that is missing - this OS's with its compiler, Windows' and Linux' in Docker, which it starts when it is not running - and clears the earlier versions' builds of each platform before exporting (`--keep-old` keeps them). A second run with nothing changed rebuilds no library.
+- A new game icon: an isometric grass block (icon.png; on Windows icon.ico for the game and its console wrapper, on macOS made from icon.png).
+
 ## [0.1.2-beta] - 2026-11-28
 
 ### Added

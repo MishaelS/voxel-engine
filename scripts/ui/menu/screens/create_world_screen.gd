@@ -1,10 +1,11 @@
 class_name CreateWorldScreen
 extends MenuScreen
-## "Create New World": the world name and the seed (its hint inside the
-## empty field), then two buttons a row - game mode and world type, cheats
-## and the bonus chest - and "Create New World" / "Cancel" side by side at
-## the bottom, over the menu's darker band like the other menu screens. An
-## empty seed is random, text is hashed.
+## "Create New World": the world name and the seed, each with a button
+## that makes up a random one; the game mode and the cheats side by side;
+## "World Settings" (NewWorldSettingsScreen: the world's type, the bonus
+## chest, the biome to start in, the game rules and which creatures spawn);
+## then "Create New World" and "Cancel", each a row of its own. An empty
+## seed is random, text is hashed.
 
 ## [name, game mode (Player.GameMode), hardcore], in the game's order.
 const MODES := [["Survival", 0, false], ["Hardcore", 0, true], ["Creative", 1, false]]
@@ -24,21 +25,24 @@ const GRAY := Color("a0a0a0")
 ## A button of a row; two of them and the gap are as wide as the fields.
 const HALF := UiTheme.HALF_BUTTON
 const FIELD_WIDTH := HALF * 2 + COLUMN_GAP
+## Random world names: "The <one of these> <one of those>".
+const NAME_FIRST: Array[String] = ["Puny", "Lonely", "Quiet", "Hidden", "Frozen", "Sunken", "Mossy", "Windy", "Golden",
+	"Crooked", "Sleepy", "Rusty", "Misty", "Wild", "Old", "Tiny", "Grand", "Lost", "Silent", "Stormy"]
+const NAME_SECOND: Array[String] = ["Cottage", "Valley", "Island", "Hollow", "Harbor", "Mine", "Forest", "Meadow", "Castle",
+	"Cavern", "Outpost", "Orchard", "Marsh", "Glacier", "Lighthouse", "Quarry", "Village", "Tower", "Garden", "Shore"]
 
 var on_play := Callable()
 
 var _name: LineEdit
 var _seed: LineEdit
 var _mode := 2
-var _type := 0
 var _mode_button: Button
-var _type_button: Button
 var _cheats_button: Button
-var _bonus_button: Button
+## What World Settings edits (NewWorldSettingsScreen.new_draft).
+var _draft := NewWorldSettingsScreen.new_draft()
 ## Allow Cheats: follows the game mode (on in creative) until set by hand.
 var _cheats := true
 var _cheats_set := false
-var _bonus_chest := false
 
 
 func _init(play: Callable) -> void:
@@ -54,38 +58,47 @@ func build() -> void:
 	column.add_child(_label("World Name"))
 	_gap(column, 2)
 	_name = _field("New World")
-	column.add_child(_name)
+	column.add_child(_with_shuffle(_name, "Random name", func() -> void:
+		_name.text = "The %s %s" % [NAME_FIRST.pick_random(), NAME_SECOND.pick_random()]))
 	_gap(column, 8)
-	column.add_child(_label("Seed for the World Generator"))
+	column.add_child(_label("Seed"))
 	_gap(column, 2)
 	_seed = _field("")
 	_seed.placeholder_text = Lang.t("Blank for a random seed")
-	column.add_child(_seed)
-	_gap(column, 12)
+	column.add_child(_with_shuffle(_seed, "Random seed", func() -> void:
+		_seed.text = str(randi() << 31 | randi())))
+	_gap(column, 8)
 	var row := _row(column)
 	_mode_button = _button(row, func() -> void:
 		_mode = (_mode + 1) % MODES.size()
 		if not _cheats_set:
 			_cheats = MODES[_mode][1] == 1
 		_update_labels())
-	_type_button = _button(row, func() -> void:
-		_type = (_type + 1) % TYPES.size()
-		_update_labels())
-	_gap(column, 4)
-	row = _row(column)
 	_cheats_button = _button(row, func() -> void:
 		_cheats = not _cheats
 		_cheats_set = true
 		_update_labels())
-	_bonus_button = _button(row, func() -> void:
-		_bonus_chest = not _bonus_chest
-		_update_labels())
+	_gap(column, 4)
+	var settings := _make_button("World Settings", func() -> void: menu.push(NewWorldSettingsScreen.new(_draft)))
+	settings.custom_minimum_size = Vector2(FIELD_WIDTH, UiTheme.BUTTON_HEIGHT)
+	column.add_child(settings)
 
-	add_bottom_row([["Create New World", func() -> void: _create()], ["Cancel", func() -> void: menu.back()]], HALF)
+	for entry: Array in [["Create New World", func() -> void: _create()], ["Cancel", func() -> void: menu.back()]]:
+		add_bottom_button(entry[0], entry[1]).custom_minimum_size.x = FIELD_WIDTH
 
 	_update_labels()
 	_name.grab_focus.call_deferred()
 	_name.select_all.call_deferred()
+
+
+## A field with the shuffle button beside it, together as wide as the rows.
+func _with_shuffle(field: LineEdit, tooltip: String, on_pressed: Callable) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", COLUMN_GAP)
+	field.custom_minimum_size.x = FIELD_WIDTH - UiTheme.BUTTON_HEIGHT - COLUMN_GAP
+	row.add_child(field)
+	row.add_child(UiIcons.button(UiIcons.SHUFFLE, tooltip, on_pressed))
+	return row
 
 
 func _label(text: String) -> Label:
@@ -125,20 +138,21 @@ func _button(row: HBoxContainer, on_pressed: Callable) -> Button:
 
 
 func _update_labels() -> void:
-	_mode_button.text = Lang.t("Game Mode: %s") % Lang.t(MODES[_mode][0])
-	_type_button.text = Lang.t("World Type: %s") % Lang.t(TYPES[_type][0])
-	_cheats_button.text = Lang.t("Allow Cheats: %s") % Lang.t("ON" if _cheats and not MODES[_mode][2] else "OFF")
+	_mode_button.text = Lang.t("Mode: %s") % Lang.t(MODES[_mode][0])
+	_cheats_button.text = Lang.t("Cheats: %s") % Lang.t("ON" if _cheats and not MODES[_mode][2] else "OFF")
 	_cheats_button.disabled = MODES[_mode][2] # (no cheats in Hardcore)
-	_bonus_button.text = Lang.t("Bonus Chest: %s") % Lang.t("ON" if _bonus_chest else "OFF")
-	# (the debug world is a showcase: no chest in it)
-	_bonus_button.disabled = TYPES[_type][1] == VoxelWorld.Generator.DEBUG
 
 
 func _create() -> void:
 	var hardcore: bool = MODES[_mode][2]
-	var save := WorldSave.create(_name.text, WorldSave.seed_from_text(_seed.text), TYPES[_type][1], MODES[_mode][1],
-		_cheats and not hardcore, TYPES[_type][2])
+	var type: Array = TYPES[int(_draft.type)]
+	var save := WorldSave.create(_name.text, WorldSave.seed_from_text(_seed.text), type[1], MODES[_mode][1],
+		_cheats and not hardcore, type[2])
 	save.hardcore = hardcore
-	save.bonus_chest = _bonus_chest and TYPES[_type][1] != VoxelWorld.Generator.DEBUG
+	# (the debug world is a showcase: no chest in it)
+	save.bonus_chest = bool(_draft.bonus_chest) and type[1] != VoxelWorld.Generator.DEBUG
+	save.start_biome = str(_draft.start_biome) if type[1] == VoxelWorld.Generator.BETA else ""
+	save.start_rules = (_draft.rules as Dictionary).duplicate()
+	save.no_spawn = PackedStringArray(_draft.no_spawn as Array)
 	save.write_level()
 	on_play.call(save)

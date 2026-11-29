@@ -41,7 +41,7 @@ static var _registered := _register_all()
 static func _register_all() -> bool:
 	register(ItemType.make("stick", 53).set_fuel(100))
 	register(ItemType.make("coal", 7).set_fuel(1600))
-	register(ItemType.make("charcoal", 7).set_fuel(1600))
+	register(ItemType.make("charcoal", 91).set_fuel(1600)) # (its own picture, not coal's)
 	register(ItemType.make("iron_ingot", 23))
 	register(ItemType.make("gold_ingot", 39))
 	register(ItemType.make("diamond", 55))
@@ -124,6 +124,15 @@ static func _register_all() -> bool:
 	register(ItemType.make("cooked_beef", 106).set_food(8, 0.8, 8))
 	register(ItemType.make("raw_chicken", 121).set_food(2, 0.3, 2))
 	register(ItemType.make("cooked_chicken", 122).set_food(6, 0.6, 6))
+	# A wooden hammer (items.png 144): for now only given by commands (no
+	# recipe, not in the creative catalog), nothing of its own to do yet.
+	register(ItemType.make("wooden_hammer", 144).stack(1).set_fuel(200).commands_only())
+	# What iron and gold ore give when mined, like the modern game's (items.png
+	# 102, 118): smelted into ingots (the ore blocks still smelt too).
+	register(ItemType.make("raw_iron", 102))
+	register(ItemType.make("raw_gold", 118))
+	# What zombies drop (items.png 107), Beta 1.8's: eaten in need, it heals little.
+	register(ItemType.make("rotten_flesh", 107).set_food(4, 0.1, 1))
 	return true
 
 
@@ -247,13 +256,14 @@ static func icons_texture() -> ImageTexture:
 	return _icons_texture
 
 
-## Pictures of the drawn bow (3 steps), in free cells of the item atlas.
-const BOW_PULL_TILES: Array[int] = [220, 221, 222]
+## Pictures of the drawn bow (3 steps) in the item atlas (under the bow's
+## column: 101, 117, 133).
+const BOW_PULL_TILES: Array[int] = [101, 117, 133]
 
 
 ## The bow's picture with its string pulled back 1 / 2 / 3 pixels and an
-## arrow on it, drawn into BOW_PULL_TILES unless a texture pack already has
-## pictures there.
+## arrow on it, drawn into BOW_PULL_TILES only where the atlas has no
+## picture (the game's own items.png has them; a texture pack's may not).
 static func _draw_bow_pulls(atlas: Image) -> void:
 	var bow := get_type(id_of("bow")).icon
 	var source := atlas.get_region(Rect2i((bow % 16) * 16, (bow / 16) * 16, 16, 16))
@@ -330,7 +340,18 @@ static func catalog() -> PackedInt32Array:
 		if block.id != Blocks.AIR and block.in_catalog:
 			result.append(block.id)
 	for item in types:
-		result.append(item.id)
+		if item.in_catalog:
+			result.append(item.id)
+	return result
+
+
+## Everything commands can give: the catalog and the items only commands
+## give (ItemType.in_catalog false: the wooden hammer).
+static func command_items() -> PackedInt32Array:
+	var result := catalog()
+	for item in types:
+		if not item.in_catalog:
+			result.append(item.id)
 	return result
 
 

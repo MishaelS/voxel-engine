@@ -29,6 +29,22 @@ const HAZE_START := 0.3
 ## worked out for it): a light veil over the middle distance that gives the
 ## land its depth, like that mod's, thick only toward the edge.
 const HAZE_AT_HALF := Vector2(0.5, 0.25)
+## The mist of a long rain: after MIST_AFTER seconds of rain a mist rises
+## (over MIST_RISE seconds) - the fog comes close round the player, pale
+## and gray, and the sky sinks into it - and when the rain is over it
+## thins out slowly (MIST_FADE seconds), drawing back from the player.
+## Only under the open sky (it follows the sky light at the eyes).
+const MIST_AFTER := 90.0
+const MIST_RISE := 120.0
+const MIST_FADE := 240.0
+## At its thickest the mist ends at this share of the view distance (and
+## no nearer than MIST_NEAREST blocks) and begins right at the player.
+const MIST_END := 0.3
+const MIST_NEAREST := 40.0
+## How thick the mist is (0..1) and how long it has rained (seconds).
+var mist := 0.0
+var _rain_seconds := 0.0
+var _mist_shown := 0.0
 
 @export var world_environment: WorldEnvironment
 @export var sun: DayNightCycle
@@ -111,6 +127,7 @@ static func find(tree: SceneTree) -> Atmosphere:
 
 func _process(delta: float) -> void:
 	lightning_flash = maxf(lightning_flash - delta * 4.0, 0.0)
+	_update_mist(delta)
 	if player and player.camera and _clouds.camera == null:
 		_clouds.camera = player.camera
 	var to_sun := sun.sun_direction() if sun else Vector3.UP
@@ -136,6 +153,23 @@ func _process(delta: float) -> void:
 		_sky.set_shader_parameter("show_stars", Settings.get_value("stars"))
 		_sky.set_shader_parameter("show_sun_moon", Settings.get_value("sun_moon"))
 		_sky.set_shader_parameter("star_twinkle", Settings.get_value("star_twinkle"))
+
+
+## The rain's mist grows while it keeps raining and thins when it stops; what
+## is shown follows the sky light at the eyes (none in a cave), smoothly.
+func _update_mist(delta: float) -> void:
+	var weather := world.weather if world else null
+	if weather and weather.rain_strength > 0.5:
+		_rain_seconds += delta
+		if _rain_seconds > MIST_AFTER:
+			mist = move_toward(mist, 1.0, delta / MIST_RISE)
+	else:
+		_rain_seconds = 0.0
+		mist = move_toward(mist, 0.0, delta / MIST_FADE)
+	var open_sky := 1.0
+	if world and player:
+		open_sky = clampf(float(world.get_light(Vector3i(player.eye_position().floor()))) / SkyLight.MAX * 1.5, 0.0, 1.0)
+	_mist_shown = move_toward(_mist_shown, mist * open_sky, delta * 0.4)
 
 
 ## Sky color at the horizon in the view direction (the sky shader's own
@@ -218,6 +252,17 @@ func _update_fog(to_sun: Vector3) -> void:
 		environment.fog_depth_begin = IsometricCamera.DISTANCE + extent * (1.0 - 1.8 * amount)
 		environment.fog_depth_end = environment.fog_depth_begin + extent * (2.4 - 1.6 * amount)
 		return
+	if _mist_shown > 0.0 and environment.fog_enabled:
+		# The mist of a long rain: the fog close round the player, pale gray,
+		# the sky in it too.
+		var thick := _mist_shown
+		var color := environment.fog_light_color
+		var gray := color.r * 0.3 + color.g * 0.59 + color.b * 0.11
+		environment.fog_light_color = color.lerp(Color(gray, gray, gray * 1.03).lightened(0.25 * daylight), thick * 0.7)
+		environment.fog_depth_end = lerpf(distance, maxf(distance * MIST_END, MIST_NEAREST), thick)
+		environment.fog_depth_begin = lerpf(environment.fog_depth_begin, 1.0, thick)
+		environment.fog_depth_curve = lerpf(environment.fog_depth_curve, 0.75, thick)
+		environment.fog_sky_affect = thick * 0.85
 	_void_fog(environment)
 
 

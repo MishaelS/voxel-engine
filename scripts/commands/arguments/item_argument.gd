@@ -14,7 +14,7 @@ func parse(text: String, _source: CommandSource) -> Dictionary:
 
 func suggest(partial: String, _source: CommandSource) -> PackedStringArray:
 	var names := PackedStringArray()
-	for id in Items.catalog():
+	for id in Items.command_items():
 		names.append(Items.name_of(id))
 	var result := filter_prefix(names, partial)
 	# Also match inside names: "sword" -> wooden_sword, stone_sword, ...

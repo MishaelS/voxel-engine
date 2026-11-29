@@ -60,6 +60,22 @@ static func flag(world: VoxelWorld, rule_name: String) -> bool:
 	return bool(rules[rule_name].get.call(world))
 
 
+## The rules' names for the menus (Create New World > Game Rules) and the
+## values new worlds start with.
+const LABELS := {
+	"doDaylightCycle": "Daylight Cycle", "doWeatherCycle": "Weather", "keepInventory": "Keep Inventory",
+	"randomTickSpeed": "Random Tick Speed", "doMobSpawning": "Mob Spawning", "doFireTick": "Fire Spread",
+	"mobGriefing": "Mob Griefing", "doMobLoot": "Mob Loot", "doTileDrops": "Block Drops",
+	"sendCommandFeedback": "Command Feedback",
+}
+const DEFAULTS := {"keepInventory": false, "randomTickSpeed": 3}
+
+
+## A rule's value in a new world (true unless DEFAULTS says otherwise).
+static func default_of(rule_name: String) -> Variant:
+	return DEFAULTS.get(rule_name, true)
+
+
 static func names() -> PackedStringArray:
 	var result := PackedStringArray(rules.keys())
 	result.sort()
