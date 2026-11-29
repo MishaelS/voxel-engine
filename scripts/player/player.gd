@@ -91,6 +91,17 @@ var body: PlayerModel
 ## F5: the camera behind the player, like the classic game.
 var third_person := false
 var _shadow: BlobShadow
+## Arrows stuck in the player (StuckArrows: drawn on the body); one falls
+## out every 20 * (30 - count) ticks, like the modern game's.
+var stuck_arrows := 0
+var _arrow_timer := 0
+
+
+func stick_arrow() -> void:
+	stuck_arrows = mini(stuck_arrows + 1, StuckArrows.MOST)
+	_arrow_timer = 20 * (30 - stuck_arrows)
+
+
 ## Ticks lived since the last death (ZombieHordes: the longer, the more
 ## zombies and hordes). Saved.
 var alive_ticks := 0
@@ -600,6 +611,11 @@ func _tick() -> void:
 	if not dead:
 		_count_movement()
 		alive_ticks += 1
+		if stuck_arrows > 0:
+			_arrow_timer -= 1
+			if _arrow_timer <= 0:
+				stuck_arrows -= 1
+				_arrow_timer = 20 * (30 - stuck_arrows)
 	_prev = Vector3(_x, _y, _z)
 	_prev_walked = _walked
 	_prev_bob = _bob
@@ -1207,6 +1223,7 @@ func respawn(position: Vector3) -> void:
 func _die() -> void:
 	Stats.add("deaths")
 	alive_ticks = 0
+	stuck_arrows = 0
 	Sounds.play("damage/hurt", null, 1.0, 0.7)
 	dead = true
 	death_ticks = 0

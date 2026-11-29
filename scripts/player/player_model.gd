@@ -134,10 +134,15 @@ func _pose_asleep(parts: Dictionary) -> void:
 	_model.root.global_transform = Transform3D(lying.scaled(Vector3.ONE * scale), feet)
 
 
+var _arrows: Array = []
+
+
 func _process(delta: float) -> void:
 	if player == null or not visible:
 		_last = Vector3.INF
 		return
+	if _arrows.size() != mini(player.stuck_arrows, StuckArrows.MOST):
+		StuckArrows.show(_model, player.stuck_arrows, _arrows, 1)
 	var here := player.global_position
 	var moved := 0.0 if _last == Vector3.INF else Vector2(here.x - _last.x, here.z - _last.z).length()
 	_last = here

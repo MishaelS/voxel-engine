@@ -136,6 +136,8 @@ func tick() -> void:
 		var point: Variant = box.intersects_segment(start, end)
 		if point != null and start.distance_to(point) < (hit[1] if not hit.is_empty() else block_distance):
 			player.damage(Mob._scaled_damage(DAMAGE) if shooter is Mob else DAMAGE)
+			if not player.is_creative():
+				player.stick_arrow() # (stays in, StuckArrows)
 			Mob.guard_owner(shooter) # (the player's tame wolves go after the shooter)
 			player.knockback(start)
 			removed = true
@@ -149,6 +151,8 @@ func tick() -> void:
 			var through: Variant = avatar_box.intersects_segment(start, end)
 			if through != null and start.distance_to(through) < (hit[1] if not hit.is_empty() else block_distance):
 				avatar.damage(Mob._scaled_damage(DAMAGE) if shooter is Mob else maxi(ceili(DAMAGE * power), 1))
+				if not avatar.is_creative():
+					Net.stick_arrow_peer(avatar.peer_id)
 				avatar.knockback(start)
 				removed = true
 				return

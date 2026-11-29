@@ -1521,6 +1521,7 @@ func _send_own_state() -> void:
 		gear.append_array(PackedInt32Array([at.x, at.y, at.z, mini(int(interaction.break_progress * 10.0), 9)]))
 	else:
 		gear.append_array(PackedInt32Array([0, 0, 0, -1]))
+	gear.append(player.stuck_arrows)
 	var bobber := player.fishing_bobber
 	var hook := bobber.feet() if bobber and is_instance_valid(bobber) and not bobber.removed else Vector3.INF
 	var held := player.held_block() if player.inventory.count_at(player.selected_slot) > 0 else Blocks.AIR
@@ -1554,7 +1555,8 @@ func _player_state(at: Vector3, yaw: float, pitch: float, flags: int, held: int,
 	# What it shows of itself: armor that is armor, a block in reach being
 	# broken, a bobber no farther than a rod casts.
 	if gear.size() != RemotePlayer.GEAR_SIZE:
-		gear = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, -1])
+		gear = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, -1, 0])
+	gear[8] = clampi(gear[8], 0, StuckArrows.MOST)
 	for slot in 4:
 		if gear[slot] != Blocks.AIR and (not Items.exists(gear[slot]) or Items.armor_slot_of(gear[slot]) != slot):
 			gear[slot] = Blocks.AIR
@@ -2588,6 +2590,23 @@ func _client_hurt(target: int, amount: int, knock: bool) -> void:
 		return
 	_active[peer] = Time.get_ticks_msec() / 1000.0
 	hurt_peer(target, clampi(amount, 0, _max_hit(peer)), from if knock else Vector3.INF)
+
+
+## Host: an arrow stuck in a client's player (StuckArrows).
+func stick_arrow_peer(peer: int) -> void:
+	if peer == multiplayer.get_unique_id():
+		var player := _game_player()
+		if player:
+			player.stick_arrow()
+		return
+	_arrow_stuck.rpc_id(peer)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _arrow_stuck() -> void:
+	var player := _game_player()
+	if player:
+		player.stick_arrow()
 
 
 ## Host -> client: its player is hurt (and pushed away from `from`).

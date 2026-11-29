@@ -32,7 +32,8 @@ const CARRYING := 2048
 const FLAGS := 4095
 ## `gear` (Net._send_own_state): the four armor ids, the block being broken
 ## (x, y, z) and its crack stage (-1: none).
-const GEAR_SIZE := 8
+## 4 armor ids, the block being broken (x, y, z, stage), arrows stuck in it.
+const GEAR_SIZE := 9
 
 var world: VoxelWorld
 var player_name := ""
@@ -44,6 +45,7 @@ var dead := false
 var target_position := Vector3.ZERO
 
 var _model := {}
+var _arrows: Array = []
 var _shadow: BlobShadow
 var _rest := {}
 var _scale := 1.0 / 16.0
@@ -221,6 +223,8 @@ func set_state(at: Vector3, yaw: float, pitch: float, flags: int, held: int, swi
 			_gear = gear
 			_update_armor()
 		_gear = gear
+		if not _model.is_empty() and _arrows.size() != clampi(gear[8], 0, StuckArrows.MOST):
+			StuckArrows.show(_model, gear[8], _arrows, peer_id)
 
 
 ## The armor pieces over the body (and a carved pumpkin on the head), like

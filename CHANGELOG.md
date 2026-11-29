@@ -15,6 +15,7 @@ Sections:
 
 ### Added
 
+- Arrows that hit the player stay stuck in it, like the modern game's: drawn sticking out of the body, arms, legs or head (third-person view, and on the other players in a network game), falling out one by one after a while; gone on death.
 - Ravines in new worlds, now and then: long, narrow, very deep cuts with walls uneven layer by layer, like the modern game's; never into water.
 - Trapdoors go on floors and under ceilings like the modern game's (in the lower or upper half of the cell, opening away from the player), and nothing has to hold them any more.
 - Every entity has Beta's round shadow on the ground: boats, minecarts, lit TNT, falling sand and gravel, dropped items (small), the player in the third-person view and the other players in a network game.
