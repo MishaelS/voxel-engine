@@ -387,12 +387,12 @@ func bubble(point: Vector3) -> void:
 func rain_splash(point: Vector3, on_water: bool) -> void:
 	var velocity := Vector3(_rng.randf_range(-0.02, 0.02), _rng.randf_range(0.03, 0.06), _rng.randf_range(-0.02, 0.02))
 	if on_water:
-		_add_anim(point, velocity * 0.3, Anim.SPLASH, 0.08, Color(0.75, 0.85, 1.0), _rng.randi_range(4, 7), 0.02, 0.0)
+		_add_anim(point, velocity * 0.3, Anim.SPLASH, 0.11, Color(0.75, 0.85, 1.0), _rng.randi_range(4, 7), 0.02, 0.0)
 		for i in 2:
 			var out := Vector3(_rng.randf_range(-0.03, 0.03), _rng.randf_range(0.02, 0.05), _rng.randf_range(-0.03, 0.03))
-			_add(point, out, Color(-2, 0, 0, 0.03), Color(0.7, 0.8, 1.0, 0.8), _rng.randi_range(3, 6), 0.04, false, -1, 0.0)
+			_add(point, out, Color(-2, 0, 0, 0.042), Color(0.7, 0.8, 1.0, 0.8), _rng.randi_range(3, 6), 0.04, false, -1, 0.0)
 		return
-	_add_anim(point, velocity, Anim.SPLASH, 0.1, Color(0.8, 0.88, 1.0), _rng.randi_range(4, 8), 0.04, 0.0)
+	_add_anim(point, velocity, Anim.SPLASH, 0.14, Color(0.8, 0.88, 1.0), _rng.randi_range(4, 8), 0.04, 0.0)
 
 
 ## Snow landing on water: the flake melts in a few white specks sinking in.

@@ -1,11 +1,19 @@
 class_name TrapdoorBehavior
 extends RefCounted
-## Trapdoors: hinged on the wall behind them, in the lower half of the cell
-## (Beta's) or, like the modern game, in the upper half (placed against the
-## upper half of a wall: "trapdoor_top"). Open, either one stands up
-## against the wall; closed again it goes back to its half.
+## Trapdoors: hinged on one side of the cell, in its lower half (Beta's) or,
+## like the modern game, in the upper half ("trapdoor_top": against the
+## upper half of a wall or under a ceiling); on a floor, under a ceiling
+## or on a wall, and like the modern game's nothing has to hold them. Open,
+## either one stands up along its hinge side; closed again it goes back to
+## its half.
 
 const FAMILIES: Array[String] = ["trapdoor", "trapdoor_open", "trapdoor_top", "trapdoor_top_open"]
+
+
+## Nothing has to hold a trapdoor (the modern game's): no update of its own
+## (Redstone opens it when powered).
+static func on_update(_world: VoxelWorld, _pos: Vector3i) -> void:
+	pass
 
 
 static func is_trapdoor(family: String) -> bool:

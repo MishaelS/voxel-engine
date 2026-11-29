@@ -595,6 +595,30 @@ func _use() -> void:
 			_place_door(item.name.trim_suffix("_door"))
 		"sign":
 			_place_sign()
+		"shears":
+			if hit:
+				_shear_moss(target.pos, target.block)
+
+
+## Shears on mossy cobblestone take the moss off: plain cobblestone, with
+## bits of moss falling, and now and then (1 in SEEDS_CHANCE) wheat seeds
+## that were in it.
+const SEEDS_CHANCE := 8
+
+
+func _shear_moss(pos: Vector3i, block: int) -> void:
+	if Blocks.family_of(block) != "mossy_cobblestone":
+		return
+	world.particles.break_block(pos, block)
+	Sounds.play_block("break", block, Vector3(pos) + Vector3(0.5, 0.5, 0.5))
+	world.set_block(pos, Blocks.id_of("cobblestone"))
+	if not world.remote and randi_range(1, SEEDS_CHANCE) == 1:
+		# Out of the face that was sheared (the block stays).
+		var side := Vector3(target.get("normal", Vector3i.UP))
+		world.items.spawn(Items.id_of("seeds"), 1, Vector3(pos) + Vector3(0.5, 0.5, 0.5) + side * 0.7, side * 0.1 + Vector3(0, 0.1, 0))
+	player.swing()
+	if not player.is_creative():
+		player.inventory.wear(player.selected_slot)
 
 
 ## Blocks a network client has the host use (Net.send_use): levers,
@@ -819,15 +843,22 @@ func _place_block(id: int) -> void:
 		return # seeds only on farmland
 	if family == "cake" and Blocks.is_opaque_table[world.get_block(pos + Vector3i.DOWN)] == 0:
 		return
-	if family == "ladder" or family == "trapdoor":
+	if family == "trapdoor":
+		# Like the modern game (TrapdoorBehavior): on a floor it lies in the
+		# lower half of its cell, under a ceiling in the upper half (opening
+		# away from the player both ways); against a wall in the half of the
+		# wall that was clicked. Nothing has to hold it.
+		var side: Vector3i = target.normal if Blocks.replaceable_table[target.block] == 0 else Vector3i.UP
+		if side.y != 0 or side == Vector3i.ZERO:
+			id = Blocks.variant("trapdoor_top" if side == Vector3i.DOWN else "trapdoor", Blocks.facing_toward(player.look_direction()))
+		else:
+			id = Blocks.variant("trapdoor_top" if _upper_placement() else "trapdoor", Blocks.FACING_DIRECTIONS.find(side))
+	if family == "ladder":
 		# On the side of the clicked block, held by it.
 		var side: Vector3i = target.normal
 		if side.y != 0 or side == Vector3i.ZERO or not TorchBehavior.can_hold(world, pos - side):
 			return
-		# A trapdoor against the upper half of the wall goes in the upper half
-		# of its cell, like the modern game (TrapdoorBehavior).
-		var placed := "trapdoor_top" if family == "trapdoor" and _upper_placement() else family
-		id = Blocks.variant(placed, Blocks.FACING_DIRECTIONS.find(side))
+		id = Blocks.variant(family, Blocks.FACING_DIRECTIONS.find(side))
 	# Redstone parts and pistons pick their state from where they go.
 	var clicked: Vector3i = target.normal if target.get("hit", false) and Blocks.replaceable_table[target.block] == 0 else Vector3i.UP
 	var redstone := RedstoneComponents.placement(world, family, pos, clicked, player.look_direction())
@@ -1027,7 +1058,7 @@ func _fill_bucket() -> void:
 	var filled := -1
 	if Blocks.is_wet(hit.block):
 		filled = Items.id_of("water_bucket") # the water out of a block, the block stays
-		world.set_block(hit.pos, Blocks.dry_of(hit.block))
+		world.set_block(hit.pos, Blocks.dry_of(hit.block), true, true)
 	elif Blocks.liquid_level_table[hit.block] == 0:
 		filled = Items.id_of(Blocks.family_of(hit.block) + "_bucket")
 		world.set_block(hit.pos, Blocks.AIR)

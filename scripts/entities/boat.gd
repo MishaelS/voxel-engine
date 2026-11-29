@@ -6,7 +6,7 @@ extends Entity
 ## - solid like the game's: the player and creatures bump into it and can
 ##   stand on it, boats bump into each other (EntityPhysics.solid_entities);
 ## - right-click gets in; walking forward rows it the way the player looks:
-##   a little slower than Beta's (about 6 blocks a second), picking up speed
+##   faster than Beta's (about 9 blocks a second), picking up speed
 ##   smoothly and gliding on when the rowing stops, slowing down little by
 ##   little (water drag);
 ## - pushed aside by the player and creatures pressing against it (the
@@ -16,10 +16,10 @@ extends Entity
 ##   sticks; hits break it whole (it drops itself).
 
 ## Speed added per tick while rowing and the share kept per tick on water:
-## together a smooth rise to about 0.31 blocks a tick and a long glide.
-const ROW_PUSH := 0.0095
+## together a smooth rise to about 0.45 blocks a tick and a long glide.
+const ROW_PUSH := 0.0135
 const WATER_DRAG := 0.97
-const MAX_SPEED := 0.35
+const MAX_SPEED := 0.5
 const CRASH_SPEED := 0.2
 
 var _model := {}
@@ -36,6 +36,7 @@ func type_name() -> String:
 func _ready() -> void:
 	half_width = 0.75
 	height = 0.6
+	shadow_size = 0.5 # (Beta's round shadow)
 	max_health = 1000
 	health = max_health
 	_model = MobModels.build("boat")

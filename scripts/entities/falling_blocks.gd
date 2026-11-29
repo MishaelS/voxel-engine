@@ -135,6 +135,17 @@ func _remove(index: int) -> void:
 
 func _process(_delta: float) -> void:
 	_update_renderers(TickLoop.alpha)
+	# Beta's round shadows under them (BlobShadow).
+	if _shadows == null:
+		_shadows = BlobShadow.new()
+		add_child(_shadows)
+	var spots := []
+	for i in _ids.size():
+		spots.append([_previous[i].lerp(_positions[i], TickLoop.alpha) + Vector3(0.5, 0.0, 0.5), 0.5])
+	_shadows.lay(world, spots)
+
+
+var _shadows: BlobShadow
 
 
 func _update_renderers(alpha: float) -> void:

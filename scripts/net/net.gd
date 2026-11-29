@@ -1443,7 +1443,7 @@ func _client_set_block(x: int, y: int, z: int, id: int) -> void:
 		_restore_block(peer, pos)
 		return
 	_active[peer] = Time.get_ticks_msec() / 1000.0
-	world.set_block(pos, id)
+	world.set_block(pos, id, true, true) # (as the player's game decided: water in blocks too)
 
 
 @rpc("any_peer", "call_remote", "reliable")

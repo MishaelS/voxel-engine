@@ -49,6 +49,15 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	TickLoop.add_listener(_tick, TickLoop.Phase.ENTITIES)
+	_shadows = BlobShadow.new()
+	add_child(_shadows)
+
+
+## Beta's small round shadows under the items (BlobShadow, all in one
+## mesh): the nearest SHADOWS_MAX within its reach.
+const SHADOW_SIZE := 0.15
+const SHADOWS_MAX := 48
+var _shadows: BlobShadow
 
 
 func _exit_tree() -> void:
@@ -530,6 +539,9 @@ static func _flat_material(id: int) -> ShaderMaterial:
 ## picked up.
 func _process(_delta: float) -> void:
 	var alpha := TickLoop.alpha
+	var spots := []
+	var camera := get_viewport().get_camera_3d()
+	var reach := BlobShadow.FADE_DISTANCE * BlobShadow.FADE_DISTANCE
 	for item in _items:
 		var node: Node3D = item.node
 		var position: Vector3 = item.pos if item.get("rest", false) else (item.prev as Vector3).lerp(item.pos, alpha)
@@ -539,6 +551,9 @@ func _process(_delta: float) -> void:
 		var age := float(item.age) + alpha
 		var bob := sin(age / 10.0 + item.spin) * 0.1 + 0.1
 		node.position = position + Vector3(0, bob, 0)
+		if camera and spots.size() < SHADOWS_MAX and item.picked < 0 \
+				and camera.global_position.distance_squared_to(position) < reach:
+			spots.append([position, SHADOW_SIZE])
 		node.rotation.y = age / 20.0 + item.spin
 		# The light where it lies (taken in the ticks, set when it changed):
 		# flat items (brightness) and small blocks (entity_light) alike.
@@ -551,6 +566,8 @@ func _process(_delta: float) -> void:
 			var parameter := "brightness" if ItemMeshes.is_flat(item.id) else "entity_light"
 			for child in node.get_children():
 				(child as GeometryInstance3D).set_instance_shader_parameter(parameter, brightness)
+	if _shadows:
+		_shadows.lay(world, spots)
 
 
 func _brightness(point: Vector3, _atmosphere: Atmosphere) -> float:

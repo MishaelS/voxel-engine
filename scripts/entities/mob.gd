@@ -309,7 +309,7 @@ func _ready() -> void:
 	step_height = 0.5
 	_model = MobModels.build(mob_type)
 	add_child(_model.root)
-	if mob_type == "skeleton" and hand.is_empty():
+	if mob_type == "skeleton" and hand.is_empty() and not bowless:
 		hand.set_slot(0, Items.id_of("bow"), 1) # skeletons hold their bow, like the game's
 	hand.changed.connect(_update_held)
 	_update_held()
@@ -666,7 +666,10 @@ func _ai_tick() -> void:
 			_monster_tick(player)
 			_creeper_tick(player)
 		"skeleton":
-			_skeleton_tick(player)
+			if bowless:
+				_monster_tick(player) # (no bow: it comes to hit, like a zombie)
+			else:
+				_skeleton_tick(player)
 		"slime":
 			_slime_tick(player)
 		"spider":
@@ -1071,7 +1074,7 @@ func _monster_tick(player) -> void:
 		var leap := Vector3(real.x - _x, 0, real.z - _z).normalized()
 		velocity = Vector3(leap.x * 0.4, 0.4, leap.z * 0.4)
 		return
-	_navigate(goal, spec.speed, true, CHASE_NODES)
+	_chase(goal)
 	# (like Beta's: it hits only a player it can see - not round a corner or
 	# through a door)
 	if mob_type != "creeper" and _unseen == 0 and flat < half_width + 0.9 and absf(real.y - _y) < height \
@@ -1095,7 +1098,8 @@ var _last_seen := Vector3.INF
 func _keep_track() -> void:
 	if target == null or not _is_player(target):
 		return
-	if target.dead or target.is_creative() or (target.global_position as Vector3).distance_to(feet()) > CHASE_RANGE:
+	var reach: float = horde.chase_range() if horde else CHASE_RANGE
+	if target.dead or target.is_creative() or (target.global_position as Vector3).distance_to(feet()) > reach:
 		_forget()
 		return
 	if _sees(target):
@@ -1108,6 +1112,58 @@ func _keep_track() -> void:
 	var lost := _unseen > FORGET_TICKS and (_path.is_empty() or _stuck > 10) # (no way there)
 	if there or lost or _unseen > CHASE_MEMORY:
 		_forget()
+
+
+## A zombie in a horde (ZombieHordes; null: none).
+var horde = null
+## A rare skeleton without a bow (MobSpawner): it comes to hit, drops no arrows.
+var bowless := false
+
+
+## Going after its player along a path. In a horde only the leader looks
+## for the way (a longer way round the higher the horde's level, from the
+## horde's own search budget) and passes its path on; the others take it up
+## from the point nearest to them (each time it changes, or when theirs ran
+## out) and follow it; far from it or stuck, one looks for its own way.
+func _chase(goal: Vector3) -> void:
+	if horde == null:
+		_navigate(goal, spec.speed, true, CHASE_NODES)
+		return
+	var leader: Mob = horde.leader
+	if leader == self or not is_instance_valid(leader):
+		_navigate(goal, spec.speed, true, horde.path_nodes(), true)
+		if _path_age == 0 and not _path.is_empty():
+			horde.path = _path.duplicate()
+			horde.version += 1
+		return
+	if goal.distance_to(feet()) < PATH_FROM * 2.0 or horde.path.is_empty() or _stuck > 10:
+		_navigate(goal, spec.speed, true, CHASE_NODES) # (close, no path yet, or stuck: its own way)
+		return
+	_stuck = _stuck + 1 if horizontal_collision and on_ground else 0
+	if _horde_version != horde.version or _path.is_empty():
+		_horde_version = horde.version
+		var best := -1
+		var best_distance := HORDE_JOIN * HORDE_JOIN
+		var here := feet()
+		for i in horde.path.size():
+			var cell: Vector3i = horde.path[i]
+			var d := Vector3(cell.x + 0.5 - here.x, (cell.y - here.y) * 2.0, cell.z + 0.5 - here.z).length_squared()
+			if d < best_distance:
+				best_distance = d
+				best = i
+		if best < 0:
+			_navigate(goal, spec.speed, true, CHASE_NODES) # (far from the leader's way)
+			return
+		_path = horde.path.slice(best)
+		_path_goal = Vector3i(goal.floor())
+		_path_age = 0
+	if not _follow_path(spec.speed):
+		_walk_toward(goal, spec.speed)
+
+
+## A horde's zombie takes up the leader's path from a point this near.
+const HORDE_JOIN := 6.0
+var _horde_version := -1
 
 
 func _forget() -> void:
@@ -1513,8 +1569,25 @@ func _walk_toward(point: Vector3, speed: float) -> void:
 		accel = speed * 0.03
 	velocity.x += dir.x * accel
 	velocity.z += dir.z * accel
-	if horizontal_collision and on_ground:
+	if horizontal_collision and on_ground and _can_step_up(dir):
 		velocity.y = 0.42
+
+
+## Whether a jump gets it onto what it bumped into: a single block ahead
+## with room on top and room over its own head (a wall two high, a fence or
+## a low ceiling: it doesn't hop against it for nothing).
+func _can_step_up(dir: Vector3) -> bool:
+	var feet_cell := _feet_cell()
+	for step in [dir, Vector3(signf(dir.x), 0, 0), Vector3(0, 0, signf(dir.z))]:
+		if step == Vector3.ZERO:
+			continue
+		var ahead := Vector3i((Vector3(_x, _y + 0.01, _z) + step * (half_width + 0.35)).floor())
+		if ahead.x == feet_cell.x and ahead.z == feet_cell.z:
+			continue
+		var head := feet_cell + Vector3i(0, _tall(), 0)
+		if Pathfinder.standable(world, ahead + Vector3i.UP, _tall()) and not Blocks.blocks_point(world.get_block(head), Vector3(0.5, 0.1, 0.5)):
+			return true
+	return false
 
 
 func _face(point: Vector3) -> void:
@@ -1539,7 +1612,7 @@ func _feet_cell() -> Vector3i:
 ## straight at it when close, or while no path is known yet (searches wait
 ## their turn: Pathfinder.NODE_BUDGET). `reach`: how many cells a search
 ## may look at (short walks need few).
-func _navigate(goal: Vector3, speed: float, moving: bool = true, reach: int = Pathfinder.MAX_NODES) -> void:
+func _navigate(goal: Vector3, speed: float, moving: bool = true, reach: int = Pathfinder.MAX_NODES, horde_search: bool = false) -> void:
 	if goal.distance_to(feet()) < PATH_FROM and absf(goal.y - _y) < 1.5:
 		_path.clear()
 		_walk_toward(goal, speed)
@@ -1549,11 +1622,15 @@ func _navigate(goal: Vector3, speed: float, moving: bool = true, reach: int = Pa
 	var stale := _path_goal == Vector3i.MAX or (_path.is_empty() and _path_goal != goal_cell) or _stuck > 10 \
 		or Vector2(goal_cell.x - _path_goal.x, goal_cell.z - _path_goal.z).length_squared() > 4.0 \
 		or (moving and _path_age >= PATH_REFRESH)
-	var allowed := Pathfinder.budget(world.clock.game_time, reach) if stale else 0
+	var allowed := 0
+	if stale:
+		allowed = Pathfinder.horde_budget(world.clock.game_time, reach) if horde_search else Pathfinder.budget(world.clock.game_time, reach)
 	if allowed > 0:
 		# (animals don't plan swims; one already in deep water may, to get out)
 		var swim := not _keeps_dry() or _in_deep_water()
 		_path = Pathfinder.find(world, _feet_cell(), goal_cell, _tall(), allowed, swim)
+		if horde_search:
+			Pathfinder.refund_horde_search()
 		_path_goal = goal_cell
 		_path_age = 0
 		_stuck = 0
@@ -1785,6 +1862,8 @@ func _on_death() -> void:
 	for drop: Array in spec.drops:
 		var count := randi_range(drop[1], drop[2])
 		var item: String = drop[0]
+		if bowless and item == "arrow":
+			continue # (it had no bow)
 		if fire_ticks > 0 and COOKED.has(item):
 			item = COOKED[item] # (burnt to death: cooked)
 		if count > 0:
@@ -2040,7 +2119,7 @@ func save_state() -> Dictionary:
 	var state := super()
 	state.merge({"sheared": sheared, "wool": wool_color, "size": size, "tamed": tamed, "sitting": sitting, "saddled": saddled, "no_ai": no_ai,
 		"baby": baby_ticks, "love": love_ticks, "breed_cooldown": breed_cooldown})
-	if rider is Mob and is_instance_valid(rider) and not rider.removed and not rider.is_dead() and rider.vehicle == self:
+	if is_instance_valid(rider) and rider is Mob and not rider.removed and not rider.is_dead() and rider.vehicle == self:
 		state["rider"] = rider.save_state() # (a spider jockey: saved as one)
 	if not armor.is_empty():
 		state["armor"] = armor.save_state()
@@ -2048,6 +2127,8 @@ func save_state() -> Dictionary:
 		state["hand"] = hand.save_state()
 	if powered:
 		state["powered"] = true
+	if bowless:
+		state["bowless"] = true
 	if persistent:
 		state["persistent"] = true
 		state["picked"] = Array(_picked)
@@ -2076,6 +2157,9 @@ func load_state(saved: Dictionary) -> void:
 	baby_ticks = saved.get("baby", 0)
 	love_ticks = saved.get("love", 0)
 	breed_cooldown = saved.get("breed_cooldown", 0)
+	bowless = saved.get("bowless", false)
+	if bowless and Items.name_of(hand.id_at(0)) == "bow":
+		hand.clear() # (given its bow before it was loaded)
 	if saved.has("armor") and saved.armor is Dictionary:
 		armor.load_state(saved.armor)
 	if saved.has("hand") and saved.hand is Dictionary:

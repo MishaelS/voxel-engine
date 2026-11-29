@@ -1540,7 +1540,9 @@ func _ray_shape_hit(origin: Vector3, dir: Vector3, pos: Vector3i, id: int, norma
 ## Changes a block, sends block updates to it and its neighbors and marks
 ## for re-meshing its chunk and the neighbor chunks that see it (their
 ## border faces and AO). Ignored where no chunk is loaded.
-func set_block(pos: Vector3i, id: int, notify: bool = true) -> void:
+## `exact`: set as it is, water in the block or not (the water taken out
+## with a bucket or a sponge; a network edit, already decided).
+func set_block(pos: Vector3i, id: int, notify: bool = true, exact: bool = false) -> void:
 	if pos.y >= height and id != Blocks.AIR:
 		return # above the world (classic worlds: 128, like Beta 1.7.3)
 	var coord := chunk_coord_of(pos)
@@ -1549,10 +1551,10 @@ func set_block(pos: Vector3i, id: int, notify: bool = true) -> void:
 		return
 	var local := pos - coord * ChunkData.SIZE
 	var old := data.get_block(local.x, local.y, local.z)
-	if Blocks.dry_table[old] >= 0 and id != Blocks.dry_table[old]:
+	if Blocks.dry_table[old] >= 0 and not exact:
 		# Water in a block stays: the block opened, turned, changed its shape
-		# - still with water; broken (or gone) - the water is left. (Taking
-		# the water out sets the block without it: Blocks.dry_of.)
+		# (stairs' corners, fences joining) - still with water; broken (or
+		# gone) - the water is left. (Taking the water out: `exact`.)
 		if id == Blocks.AIR:
 			id = Blocks.id_of("water")
 		elif Blocks.wet_table[id] >= 0:

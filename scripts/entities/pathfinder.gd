@@ -56,6 +56,28 @@ static func _tables() -> void:
 
 ## How many cells a search may look at now (0: wait for the next tick);
 ## the search's own count is taken off (spend()).
+## Zombie hordes (ZombieHordes): their own cells a tick, so a horde's long
+## searches take nothing from the other creatures'.
+const HORDE_BUDGET := 2400
+static var _horde_budget := HORDE_BUDGET
+static var _horde_age := -1
+
+
+static func horde_budget(game_tick: int, wanted: int) -> int:
+	if game_tick != _horde_age:
+		_horde_age = game_tick
+		_horde_budget = HORDE_BUDGET
+	var allowed := mini(wanted, _horde_budget) if _horde_budget >= mini(wanted, 100) else 0
+	_horde_budget -= allowed
+	return allowed
+
+
+## A horde leader's search done: its cells were the horde's, not the
+## others' (find() took them off the common budget).
+static func refund_horde_search() -> void:
+	_budget += last_visited
+
+
 static func budget(game_tick: int, wanted: int) -> int:
 	if game_tick != _budget_age:
 		_budget_age = game_tick

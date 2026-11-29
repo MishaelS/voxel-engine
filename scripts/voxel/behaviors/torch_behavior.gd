@@ -4,8 +4,9 @@ extends RefCounted
 ## from it), they need a solid block to hold them: on the block below, or
 ## the wall behind. Without it they fall off (and drop). A small flame and
 ## smoke come out of the tip (display ticks).
-## The same holding rule serves everything hung on a wall (ladders,
-## trapdoors, wall signs) and snow layers on the ground.
+## The same holding rule serves everything hung on a wall (ladders, wall
+## signs) and snow layers on the ground. (Trapdoors need nothing to hold
+## them, like the modern game's.)
 
 ## Where the torch's flame is, from the block's corner (floor torch).
 const FLOOR_TIP := Vector3(0.5, 0.7, 0.5)
@@ -21,7 +22,7 @@ static func support_of(world: VoxelWorld, pos: Vector3i) -> Vector3i:
 
 
 ## Families held by the wall behind them (the others stand on the block below).
-const WALL_FAMILIES := ["wall_torch", "ladder", "trapdoor", "trapdoor_open", "trapdoor_top", "trapdoor_top_open", "wall_sign",
+const WALL_FAMILIES := ["wall_torch", "ladder", "wall_sign",
 	"redstone_wall_torch", "unlit_redstone_wall_torch"]
 
 

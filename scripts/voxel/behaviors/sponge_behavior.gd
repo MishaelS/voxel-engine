@@ -27,7 +27,7 @@ static func on_update(world: VoxelWorld, pos: Vector3i) -> void:
 				var cell := pos + Vector3i(dx, dy, dz)
 				var there := world.get_block(cell)
 				if Blocks.dry_table[there] >= 0:
-					world.set_block(cell, Blocks.dry_table[there], false) # water out of a block: the block stays
+					world.set_block(cell, Blocks.dry_table[there], false, true) # water out of a block: the block stays
 					drunk += 1
 				elif _is_water(there):
 					world.set_block(cell, Blocks.AIR, false)

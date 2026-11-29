@@ -28,6 +28,6 @@ static func text_place(id: int) -> Array:
 		turn = deg_to_rad(BlockModel.FACING_TURNS[Blocks.facing_table[id]])
 		front = Vector3(0.5, 8.33 / 16.0, 1.67 / 16.0 + 0.004)
 	else:
-		turn = deg_to_rad(-Blocks.family_ids("sign").find(id) * 22.5)
+		turn = deg_to_rad(-Blocks.family_ids("sign").find(Blocks.dry_of(id)) * 22.5)
 	var middle := Vector3(0.5, 0.0, 0.5)
 	return [Basis(Vector3.UP, turn) * (front - middle) + middle, turn]

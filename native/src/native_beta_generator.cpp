@@ -39,6 +39,10 @@ constexpr double DEPTH_AMPLITUDE = 8.2;
 constexpr double SCALE_AMPLITUDE = 1023.0;
 constexpr int CLIMATE_STEP = 4;
 constexpr int CAVE_RANGE = 8;
+// Ravines (BetaGenerator.ravines: the same numbers).
+constexpr int RAVINE_CHANCE = 120;
+constexpr int RAVINE_RANGE = 8;
+constexpr int RAVINE_SALT = 3;
 constexpr int LAVA_LEVEL = 10;
 constexpr int SEA = 64;
 constexpr int LEGACY_CELLS = 16;
@@ -242,6 +246,10 @@ void NativeBetaGenerator::set_swamp_bumps(bool value) {
 	swamp_bumps = value;
 }
 
+void NativeBetaGenerator::set_ravines(bool value) {
+	ravines = value;
+}
+
 void NativeBetaGenerator::set_layout(int new_shift, bool new_deep, int height, bool new_tall) {
 	shift = std::clamp(new_shift, 0, LEGACY_SHIFT);
 	deep = new_deep;
@@ -337,6 +345,8 @@ PackedInt32Array NativeBetaGenerator::generate_blocks(int cx, int cz) const {
 	const int top = shape_terrain(upper, cx, cz);
 	replace_surface(upper, cx, cz, biomes, top);
 	carve_caves(upper, upper_size, cx, cz, 2, 119, h - 8, -1);
+	if (ravines)
+		carve_ravines(upper, upper_size, cx, cz, h - 8);
 	Pcg rng(column_seed(cx, cz, 100));
 	{
 		Pcg lakes(column_seed(cx, cz, 250));
@@ -748,6 +758,131 @@ void NativeBetaGenerator::carve_ellipsoid(int32_t *blocks, int size, int cx, int
 					const int i = idx(x, y, z);
 					if (blocks[i] != bedrock)
 						blocks[i] = y < lava_level ? lava : AIR;
+				}
+			}
+		}
+	}
+}
+
+// --- Ravines (BetaGenerator._carve_ravines: the same steps and random numbers) --------
+
+void NativeBetaGenerator::carve_ravines(int32_t *blocks, int size, int cx, int cz, int max_y) const {
+	for (int ox = -RAVINE_RANGE; ox <= RAVINE_RANGE; ox++)
+		for (int oz = -RAVINE_RANGE; oz <= RAVINE_RANGE; oz++) {
+			int64_t hv = int64_t(uint64_t(world_seed) * 6364136223846793005ULL + uint64_t(int64_t(cx + ox)) * 1442695040888963407ULL +
+					uint64_t(int64_t(cz + oz)) * 3935559000370003845ULL + uint64_t(int64_t(RAVINE_SALT)));
+			hv ^= hv >> 29;
+			hv = int64_t(uint64_t(hv) * uint64_t(int64_t(-4658895280553007687LL)));
+			hv ^= hv >> 32;
+			if ((hv & 0xFFFFFF) % RAVINE_CHANCE != 0)
+				continue;
+			Pcg rng(column_seed(cx + ox, cz + oz, 800));
+			const int64_t rx = rng.randi_range(0, 15);
+			const int64_t span = rng.randi_range(0, 39);
+			const int64_t ry = rng.randi_range(0, span + 8) + 20;
+			const int64_t rz = rng.randi_range(0, 15);
+			const float sx = float((cx + ox) * 16 + rx);
+			const float sy = float(ry);
+			const float sz = float((cz + oz) * 16 + rz);
+			const double yaw = rng.randf() * TAU_D;
+			const double pitch = (rng.randf() - 0.5) * 2.0 / 8.0;
+			const double w1 = rng.randf() * 2.0;
+			const double width = (w1 + rng.randf()) * 2.0;
+			const uint64_t seed_value = uint64_t(rng.randi());
+			carve_ravine(blocks, size, cx, cz, seed_value, sx, sy, sz, width, yaw, pitch, max_y);
+		}
+}
+
+void NativeBetaGenerator::carve_ravine(int32_t *blocks, int size, int cx, int cz, uint64_t seed_value, float px,
+		float py, float pz, double width, double yaw, double pitch, int max_y) const {
+	Pcg rng(seed_value);
+	const double center_x = cx * 16 + 8.0;
+	const double center_z = cz * 16 + 8.0;
+	int length = RAVINE_RANGE * 16 - 16;
+	length -= int(rng.randi_range(0, length / 4));
+	const double start_dx = double(px) - center_x;
+	const double start_dz = double(pz) - center_z;
+	if (std::sqrt(start_dx * start_dx + start_dz * start_dz) - length > 8.0 + 2.0 * (1.5 + width) * 3.0 + 2.0)
+		return;
+	std::vector<double> layers(size_t(max_y + 2));
+	double f = 1.0;
+	for (size_t y = 0; y < layers.size(); y++) {
+		if (y == 0 || rng.randi_range(0, 2) == 0) {
+			const double a = rng.randf();
+			f = 1.0 + a * rng.randf();
+		}
+		layers[y] = f * f;
+	}
+	double yaw_change = 0.0;
+	double pitch_change = 0.0;
+	for (int step = 0; step < length; step++) {
+		double radius = 1.5 + std::sin(step * PI_D / length) * width;
+		double radius_y = radius * 3.0;
+		radius *= rng.randf() * 0.25 + 0.75;
+		radius_y *= rng.randf() * 0.25 + 0.75;
+		px += float(std::cos(yaw) * std::cos(pitch));
+		py += float(std::sin(pitch));
+		pz += float(std::sin(yaw) * std::cos(pitch));
+		pitch *= 0.7;
+		pitch += pitch_change * 0.05;
+		yaw += yaw_change * 0.05;
+		pitch_change *= 0.8;
+		yaw_change *= 0.5;
+		{
+			const double a = rng.randf();
+			const double b = rng.randf();
+			pitch_change += (a - b) * rng.randf() * 2.0;
+		}
+		{
+			const double a = rng.randf();
+			const double b = rng.randf();
+			yaw_change += (a - b) * rng.randf() * 4.0;
+		}
+		if (rng.randi_range(0, 3) == 0)
+			continue;
+		const double dx = double(px) - center_x;
+		const double dz = double(pz) - center_z;
+		const double remaining = double(length - step);
+		const double reach = width + 2.0 + 16.0;
+		if (dx * dx + dz * dz - remaining * remaining > reach * reach)
+			return;
+		if (std::abs(dx) > 8.0 + radius * 2.0 || std::abs(dz) > 8.0 + radius * 2.0)
+			continue;
+		carve_slice(blocks, size, cx, cz, px, py, pz, radius, radius_y, layers, max_y);
+	}
+}
+
+void NativeBetaGenerator::carve_slice(int32_t *blocks, int size, int cx, int cz, float x0, float y0, float z0,
+		double radius, double radius_y, const std::vector<double> &layers, int top_y) const {
+	const double cxf = x0, cyf = y0, czf = z0;
+	const int min_x = std::max(floori(cxf - radius) - cx * 16 - 1, 0);
+	const int max_x = std::min(floori(cxf + radius) - cx * 16 + 1, 15);
+	const int min_z = std::max(floori(czf - radius) - cz * 16 - 1, 0);
+	const int max_z = std::min(floori(czf + radius) - cz * 16 + 1, 15);
+	const int min_y = std::max(floori(cyf - radius_y) - 1, 1);
+	const int max_y = std::min(floori(cyf + radius_y) + 1, top_y);
+	if (min_x > max_x || min_z > max_z || min_y > max_y)
+		return;
+	for (int x = min_x; x <= max_x; x++)
+		for (int z = min_z; z <= max_z; z++)
+			for (int y = min_y; y <= max_y + 1; y++) {
+				const int j = idx(x, y, z);
+				if (j < size && blocks[j] == water)
+					return;
+			}
+	for (int x = min_x; x <= max_x; x++) {
+		const double fx = (x + cx * 16 + 0.5 - cxf) / radius;
+		for (int z = min_z; z <= max_z; z++) {
+			const double fz = (z + cz * 16 + 0.5 - czf) / radius;
+			const double across = fx * fx + fz * fz;
+			if (across >= 1.0)
+				continue;
+			for (int y = max_y; y >= min_y; y--) {
+				const double fy = (y + 0.5 - cyf) / radius_y;
+				if (across * layers[size_t(y)] + fy * fy / 6.0 < 1.0) {
+					const int i = idx(x, y, z);
+					if (blocks[i] != bedrock)
+						blocks[i] = AIR;
 				}
 			}
 		}
@@ -1472,6 +1607,7 @@ void NativeBetaGenerator::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_new_biomes", "value"), &NativeBetaGenerator::set_new_biomes);
 	ClassDB::bind_method(D_METHOD("set_far_winter", "value"), &NativeBetaGenerator::set_far_winter);
 	ClassDB::bind_method(D_METHOD("set_swamp_bumps", "value"), &NativeBetaGenerator::set_swamp_bumps);
+	ClassDB::bind_method(D_METHOD("set_ravines", "value"), &NativeBetaGenerator::set_ravines);
 	ClassDB::bind_method(D_METHOD("generate_blocks", "cx", "cz"), &NativeBetaGenerator::generate_blocks);
 	ClassDB::bind_static_method("NativeBetaGenerator", D_METHOD("check_random", "seed", "count"),
 			&NativeBetaGenerator::check_random);

@@ -53,6 +53,7 @@ func type_name() -> String:
 func _ready() -> void:
 	half_width = 0.49
 	height = 0.7
+	shadow_size = 0.5 # (Beta's round shadow)
 	max_health = 1000
 	health = max_health
 	_model = MobModels.build("minecart")

@@ -59,8 +59,8 @@ var tall_terrain := false
 ## with no seams where it was not visited yet), 2 - with them, 3 - and the
 ## winter biomes only far to the north and south, and rare, 4 - and a
 ## swamp's ground uneven: little humps of grass and small puddles (new
-## worlds).
-const BIOMES_NOW := 4
+## worlds), 5 - and now and then a ravine (new worlds).
+const BIOMES_NOW := 5
 var biomes := 1
 ## Chosen when the world was made (Create New World > World Settings):
 ## the biome the player starts in ("": wherever the spawn falls), game rules

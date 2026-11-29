@@ -13,6 +13,28 @@ Sections:
 
 ## [Unreleased]
 
+### Added
+
+- Ravines in new worlds, now and then: long, narrow, very deep cuts with walls uneven layer by layer, like the modern game's; never into water.
+- Trapdoors go on floors and under ceilings like the modern game's (in the lower or upper half of the cell, opening away from the player), and nothing has to hold them any more.
+- Every entity has Beta's round shadow on the ground: boats, minecarts, lit TNT, falling sand and gravel, dropped items (small), the player in the third-person view and the other players in a network game.
+- Now and then a skeleton spawns without a bow (1 in 10): it comes to hit like a zombie and drops no arrows.
+- Zombie hordes: about ten zombies close together gather into a horde. It shares what it knows (the player one of them saw, and it smells a player it is after even out of sight) and follows farther; only its leader looks for the way and the others take up the leader's path, a longer way round the higher the horde's level (it grows with its size and the time together). At night a horde can come for the player, more often and bigger on harder difficulties and the more days the player has lived without dying.
+- Shears take the moss off mossy cobblestone (plain cobblestone is left); now and then wheat seeds fall out.
+
+### Changed
+
+- Arrows are drawn in the color of planks instead of purple.
+- The boat is the color of planks (lighter) and faster: up to about 9 blocks a second.
+- Rain falls through open trapdoors.
+- Rain splashes are a little bigger.
+- More zombies spawn on harder difficulties and the longer the player lives without dying (days lived are counted and saved).
+
+### Fixed
+
+- Creatures no longer hop again and again against a wall: they jump only onto a single block with room on top and over their heads.
+- Stairs put into water hold it like slabs (working out their corner shape took the water out), and so do fences joining their neighbors; floor signs with water in them keep their turn.
+
 ## [0.1.6-beta] - 2026-11-29
 
 ### Added

@@ -1182,7 +1182,7 @@ static func _trapdoor(open: bool, facing: int, top: bool = false) -> BlockType:
 	var family := ("trapdoor_top" if top else "trapdoor") + ("_open" if open else "")
 	var block := BlockType.cube(family if facing == 0 else "%s_%s" % [family, FACING_NAMES[facing]], 84) \
 		.set_layer(Layer.CUTOUT).set_hardness(3.0).set_tool("axe").set_height(0.999).set_light_opacity(0) \
-		.set_on_update(Callable(TorchBehavior, "on_update"))
+		.set_on_update(Callable(TrapdoorBehavior, "on_update"))
 	block.family = family
 	block.facing = facing
 	if open or facing != 0 or top:

@@ -44,6 +44,7 @@ func can_be_hit() -> bool:
 func _ready() -> void:
 	half_width = 0.49
 	height = 0.98
+	shadow_size = 0.5 # (Beta's round shadow)
 	gravity = 0.04
 	_mesh = Node3D.new()
 	add_child(_mesh)

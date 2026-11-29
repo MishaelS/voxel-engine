@@ -75,12 +75,34 @@ static func is_open_to_sky(world: VoxelWorld, pos: Vector3i) -> bool:
 
 
 ## The lowest cell rain falls into in a column: above the highest block that
-## isn't air (leaves, glass and water stop it too).
+## isn't air (leaves, glass and water stop it too) and doesn't let it
+## through (an open trapdoor standing up along its side: lets_rain_through).
 static func precipitation_height(world: VoxelWorld, x: int, z: int) -> int:
+	var through := _through()
 	for y in range(WorldGenerator.HEIGHT - 1, -1, -1):
-		if world.get_block(Vector3i(x, y, z)) != Blocks.AIR:
+		var id := world.get_block(Vector3i(x, y, z))
+		if id != Blocks.AIR and through[id] == 0:
 			return y + 1
 	return 0
+
+
+static var _rain_through := PackedByteArray()
+
+
+## 1 for blocks rain falls through though they aren't air: open trapdoors
+## (standing up along one side of their cell, the rest open; not with water
+## in them).
+static func _through() -> PackedByteArray:
+	if _rain_through.size() != Blocks.count():
+		_rain_through.resize(Blocks.count())
+		for id in Blocks.count():
+			var family := Blocks.family_of(id)
+			_rain_through[id] = 1 if family in ["trapdoor_open", "trapdoor_top_open"] and not Blocks.is_wet(id) else 0
+	return _rain_through
+
+
+static func lets_rain_through(id: int) -> bool:
+	return _through()[id] == 1
 
 
 ## Snow instead of rain here (the cold biomes).

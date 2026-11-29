@@ -165,7 +165,8 @@ func _top_solid(x: int, z: int) -> int:
 		var blocks := data.blocks
 		for ly in range(15, -1, -1):
 			var id := blocks[column + (ly << 8)]
-			if id != Blocks.AIR and (Blocks.collides_table[id] == 1 or Blocks.liquid_table[id] == 1):
+			if id != Blocks.AIR and (Blocks.collides_table[id] == 1 or Blocks.liquid_table[id] == 1) \
+					and not Weather.lets_rain_through(id): # (open trapdoors: through)
 				return (cy << 4) + ly + 1
 	return 0
 

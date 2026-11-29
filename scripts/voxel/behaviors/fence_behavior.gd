@@ -39,8 +39,8 @@ static func on_update(world: VoxelWorld, pos: Vector3i) -> void:
 		if joins(world.get_block(pos + Blocks.FENCE_DIRECTIONS[d]), d):
 			mask |= 1 << d
 	var wanted: int = Blocks.family_ids("fence")[mask]
-	if wanted != id:
-		world.set_block(pos, wanted, false)
+	if wanted != Blocks.dry_of(id):
+		world.set_block(pos, wanted, false) # (water in it stays)
 
 
 ## Whether a fence reaches out to a block next to it (`direction`: 0..3,

@@ -52,6 +52,7 @@ private:
 	bool new_biomes = false;
 	bool far_winter = false;
 	bool swamp_bumps = false;
+	bool ravines = false;
 	// Per block id.
 	std::vector<uint8_t> collides, liquid, opaque, grass_named, leaves;
 
@@ -71,6 +72,11 @@ private:
 			int lava_level) const;
 	void carve_ellipsoid(int32_t *blocks, int size, int cx, int cz, float x, float y, float z, double radius,
 			double radius_y, int top_y, int lava_level) const;
+	void carve_ravines(int32_t *blocks, int size, int cx, int cz, int max_y) const;
+	void carve_ravine(int32_t *blocks, int size, int cx, int cz, uint64_t seed_value, float px, float py, float pz,
+			double width, double yaw, double pitch, int max_y) const;
+	void carve_slice(int32_t *blocks, int size, int cx, int cz, float x, float y, float z, double radius,
+			double radius_y, const std::vector<double> &layers, int top_y) const;
 	void place_ores(int32_t *blocks, int size, Pcg &rng, int top, bool deep, bool upper_only) const;
 	void place_vein(int32_t *blocks, int size, Pcg &rng, int32_t id, int vein_size, float sx, float sy, float sz,
 			int top) const;
@@ -120,6 +126,7 @@ public:
 	void set_new_biomes(bool value);
 	void set_far_winter(bool value);
 	void set_swamp_bumps(bool value);
+	void set_ravines(bool value);
 	godot::PackedInt32Array generate_blocks(int cx, int cz) const;
 
 	// For checking: Godot's own generator against ours (seed, then a mix of

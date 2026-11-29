@@ -44,6 +44,7 @@ var dead := false
 var target_position := Vector3.ZERO
 
 var _model := {}
+var _shadow: BlobShadow
 var _rest := {}
 var _scale := 1.0 / 16.0
 var _label: Label3D
@@ -259,6 +260,14 @@ func _process(delta: float) -> void:
 		global_position = _glide_from.lerp(target_position, _glide)
 	if Net.dedicated or _model.is_empty():
 		return
+	# Beta's round shadow under the player (BlobShadow).
+	if _shadow == null:
+		_shadow = BlobShadow.new()
+		add_child(_shadow)
+	if dead or _flags & ASLEEP or not visible:
+		_shadow.visible = false
+	else:
+		_shadow.lay(world, [[global_position, 0.5]])
 	rotation.y = lerp_angle(rotation.y, _target_yaw, minf(delta * 16.0, 1.0))
 	var here := global_position
 	var step := Vector3.ZERO if _last == Vector3.INF else here - _last

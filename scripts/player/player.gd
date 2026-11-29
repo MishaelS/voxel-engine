@@ -90,6 +90,10 @@ var held_item: HeldItem
 var body: PlayerModel
 ## F5: the camera behind the player, like the classic game.
 var third_person := false
+var _shadow: BlobShadow
+## Ticks lived since the last death (ZombieHordes: the longer, the more
+## zombies and hordes). Saved.
+var alive_ticks := 0
 ## The creature being ridden (a saddled pig), or null.
 var vehicle: Entity
 ## The bobber of the cast fishing rod, or null.
@@ -272,6 +276,7 @@ func save_state() -> Dictionary:
 		"flying": flying, "selected_slot": selected_slot,
 		"inventory": inventory.save_state(), "armor": armor.save_state(), "spawn": spawn_point,
 		"health": health if not dead else MAX_HEALTH,
+		"alive_ticks": alive_ticks if not dead else 0,
 	}
 	if carrying() and not (carried.entity as Dictionary).is_empty():
 		var entity: Dictionary = carried.entity
@@ -287,6 +292,7 @@ func load_state(saved: Dictionary) -> void:
 	selected_slot = saved.get("selected_slot", 0)
 	health = clampi(saved.get("health", MAX_HEALTH), 1, MAX_HEALTH)
 	spawn_point = saved.get("spawn", Vector3.INF)
+	alive_ticks = int(saved.get("alive_ticks", 0))
 	if saved.has("armor"):
 		armor.load_state(saved.armor)
 	if saved.has("inventory"):
@@ -574,6 +580,14 @@ func _update_camera(alpha: float, delta: float) -> void:
 				distance = maxf(float(hit.distance) - 0.3, 0.3)
 		transform_3d.origin += back.normalized() * distance
 	body.visible = third_person # asleep too: lying in the bed
+	# Beta's round shadow under the player, seen in the third-person view.
+	if third_person and not dead and not sleeping and world:
+		if _shadow == null:
+			_shadow = BlobShadow.new()
+			add_child(_shadow)
+		_shadow.lay(world, [[global_position, 0.5]])
+	elif _shadow:
+		_shadow.visible = false
 	held_item.covered = body.visible
 	camera.transform = transform_3d
 	var base_fov: float = Settings.get_value("fov")
@@ -585,6 +599,7 @@ func _update_camera(alpha: float, delta: float) -> void:
 func _tick() -> void:
 	if not dead:
 		_count_movement()
+		alive_ticks += 1
 	_prev = Vector3(_x, _y, _z)
 	_prev_walked = _walked
 	_prev_bob = _bob
@@ -1191,6 +1206,7 @@ func respawn(position: Vector3) -> void:
 
 func _die() -> void:
 	Stats.add("deaths")
+	alive_ticks = 0
 	Sounds.play("damage/hurt", null, 1.0, 0.7)
 	dead = true
 	death_ticks = 0

@@ -32,7 +32,7 @@ static func is_upside_down(id: int) -> bool:
 
 ## The shape of a stairs block (SHAPES index).
 static func shape_of(id: int) -> int:
-	return Blocks.family_ids(Blocks.family_of(id)).find(id) / 4
+	return Blocks.family_ids(Blocks.family_of(id)).find(Blocks.dry_of(id)) / 4
 
 
 ## The stairs block of `family` with that facing and shape.
@@ -45,8 +45,8 @@ static func on_update(world: VoxelWorld, pos: Vector3i) -> void:
 	if not is_stairs(id):
 		return
 	var wanted := variant(Blocks.family_of(id), Blocks.facing_table[id], shape_at(world, pos, id))
-	if wanted != id:
-		world.set_block(pos, wanted, false) # neighbors only look at its facing and half, which stay
+	if wanted != Blocks.dry_of(id):
+		world.set_block(pos, wanted, false) # neighbors only look at its facing and half, which stay (water in it too)
 
 
 ## The shape stairs `id` takes at `pos`, from the stairs behind and in front.

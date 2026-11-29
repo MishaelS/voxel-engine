@@ -36,6 +36,15 @@ const WOLF_GROUP := 8
 ## A spider spawns with a skeleton riding it 1 time in this many (Beta's
 ## SpawnerAnimals.creatureSpecificInit: spider jockeys).
 const JOCKEY_CHANCE := 100
+## A skeleton spawns without a bow 1 time in this many (it comes to hit).
+const BOWLESS_CHANCE := 10
+## Zombies' weight among the monsters by difficulty (Peaceful, Easy,
+## Normal, Hard; the others 10 each), plus one for each day the player has
+## lived without dying, at most ZOMBIE_DAYS_MOST more.
+const ZOMBIE_WEIGHT := [10, 10, 14, 20]
+const ZOMBIE_DAYS_MOST := 10
+## Zombie hordes (ZombieHordes): gathering, sharing, night hordes.
+var hordes: ZombieHordes
 
 var world: VoxelWorld
 var enabled := true
@@ -73,6 +82,20 @@ func _update_views() -> void:
 
 func _init(owner: VoxelWorld) -> void:
 	world = owner
+	hordes = ZombieHordes.new(owner)
+
+
+## The living players (this one and, hosting, the clients' avatars).
+func _player_nodes() -> Array:
+	var result := []
+	var player := world.player as Player
+	if player and not player.dead:
+		result.append(player)
+	if Net.is_host():
+		for avatar: RemotePlayer in Net.avatars.values():
+			if is_instance_valid(avatar) and not avatar.dead:
+				result.append(avatar)
+	return result
 
 
 func tick() -> void:
@@ -83,6 +106,8 @@ func tick() -> void:
 		else:
 			block_spawners[pos] = delay
 	_update_views()
+	if world.generator != VoxelWorld.Generator.DEBUG:
+		hordes.tick(_player_nodes(), enabled) # (night hordes only while mobs spawn)
 	_counter += 1
 	if not enabled or _counter % INTERVAL != 0 or world.generator == VoxelWorld.Generator.DEBUG:
 		return
@@ -173,6 +198,8 @@ func _try_spawn(category: String, around: Vector3) -> bool:
 				mob.size = [1, 2, 4][randi_range(0, 2)]
 			if mob_type == "sheep":
 				mob.wool_color = Mob.natural_wool()
+			if mob_type == "skeleton" and randi_range(1, BOWLESS_CHANCE) == 1:
+				mob.bowless = true
 			mob.equip()
 			world.entities.spawn(mob, Vector3(spot) + Vector3(0.5, 0.0, 0.5))
 			mob.rotation.y = randf() * TAU
@@ -230,6 +257,9 @@ func _choose(category: String, pos: Vector3i) -> String:
 				weights["wolf"] = WOLF_WEIGHT
 		_:
 			weights = MONSTERS.duplicate()
+			# More zombies on harder difficulties and the longer the player lives.
+			var difficulty: int = clampi(Settings.get_value("difficulty"), 0, 3)
+			weights["zombie"] = ZOMBIE_WEIGHT[difficulty] + mini(hordes.days_alive(world.player), ZOMBIE_DAYS_MOST)
 	# The creatures switched off when the world was made (WorldSave.no_spawn).
 	if world.save:
 		for off: String in world.save.no_spawn:

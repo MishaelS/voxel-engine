@@ -106,6 +106,13 @@ const BUMP_SHIFT := 517.0
 const BUMP_OVER := 0.16
 const PUDDLE_UNDER := 0.2
 var swamp_bumps := false
+## Ravines (new worlds, WorldSave.biomes 5): now and then (about 1 column in
+## RAVINE_CHANCE starts one) a long, narrow, very deep cut, its walls uneven
+## layer by layer, like the modern game's (1.8's MapGenRavine).
+const RAVINE_CHANCE := 120
+const RAVINE_RANGE := 8
+const RAVINE_SALT := 3
+var ravines := false
 const GLACIER_LEVEL := 8.45
 const GLACIER_FLAT := 3.0
 const NEW_TREES := {"taiga": 8, "swampland": 5}
@@ -268,18 +275,22 @@ func set_layout(layout: Dictionary) -> void:
 	new_biomes = int(layout.get("biomes", 1)) >= 2
 	far_winter = int(layout.get("biomes", 1)) >= 3
 	swamp_bumps = int(layout.get("biomes", 1)) >= 4
+	ravines = int(layout.get("biomes", 1)) >= 5
 	for b in BIOME_NAMES.size():
 		var biome_name_key := BIOME_NAMES[b]
 		_biome_trees[b] = NEW_TREES[biome_name_key] if new_biomes and NEW_TREES.has(biome_name_key) else BIOMES[biome_name_key].trees
 	if _native:
 		_native.call("set_layout", _shift, _deep, _h, tall)
 		if _native.has_method("set_new_biomes") and (_native.has_method("set_far_winter") or not far_winter) \
-				and (_native.has_method("set_swamp_bumps") or not swamp_bumps):
+				and (_native.has_method("set_swamp_bumps") or not swamp_bumps) \
+				and (_native.has_method("set_ravines") or not ravines):
 			_native.call("set_new_biomes", new_biomes)
 			if _native.has_method("set_far_winter"):
 				_native.call("set_far_winter", far_winter)
 			if _native.has_method("set_swamp_bumps"):
 				_native.call("set_swamp_bumps", swamp_bumps)
+			if _native.has_method("set_ravines"):
+				_native.call("set_ravines", ravines)
 		elif new_biomes:
 			_native = null # (an older native library: the script makes the new biomes)
 
@@ -632,6 +643,8 @@ func _generate_upper(blocks: PackedInt32Array, cx: int, cz: int) -> void:
 	var top := _shape_terrain(blocks, cx, cz)
 	_replace_surface(blocks, cx, cz, biomes, top)
 	_carve_caves(blocks, cx, cz, 2, 119, _h - 8, -1)
+	if ravines:
+		_carve_ravines(blocks, cx, cz, _h - 8)
 	var rng := column_rng(cx, cz, 100)
 	_place_water_lake(blocks, column_rng(cx, cz, 250))
 	_place_lava_lake(blocks, column_rng(cx, cz, 200))
@@ -962,6 +975,117 @@ func _carve_ellipsoid(blocks: PackedInt32Array, cx: int, cz: int, center: Vector
 					if blocks[i] != bedrock:
 						# Deep caves fill with lava, like the classic game.
 						blocks[i] = _lava if y < lava_level else Blocks.AIR
+
+
+## Ravines from this and nearby columns, carved where they pass through
+## this column (NativeBetaGenerator.carve_ravines: the same).
+func _carve_ravines(blocks: PackedInt32Array, cx: int, cz: int, max_y: int) -> void:
+	for ox in range(-RAVINE_RANGE, RAVINE_RANGE + 1):
+		for oz in range(-RAVINE_RANGE, RAVINE_RANGE + 1):
+			var h := world_seed * 6364136223846793005 + (cx + ox) * 1442695040888963407 + (cz + oz) * 3935559000370003845 + RAVINE_SALT
+			h ^= h >> 29
+			h *= -4658895280553007687
+			h ^= h >> 32
+			if (h & 0xFFFFFF) % RAVINE_CHANCE != 0:
+				continue
+			var rng := column_rng(cx + ox, cz + oz, 800)
+			var rx := rng.randi_range(0, 15)
+			var span := rng.randi_range(0, 39)
+			var ry := rng.randi_range(0, span + 8) + 20
+			var rz := rng.randi_range(0, 15)
+			var start := Vector3((cx + ox) * 16 + rx, ry, (cz + oz) * 16 + rz)
+			var yaw := rng.randf() * TAU
+			var pitch := (rng.randf() - 0.5) * 2.0 / 8.0
+			var w1 := rng.randf() * 2.0
+			var width := (w1 + rng.randf()) * 2.0
+			_carve_ravine(blocks, cx, cz, rng.randi(), start, width, yaw, pitch, max_y)
+
+
+## One ravine: a walk like a tunnel's but straighter, cutting slices 3
+## times as tall as they are wide, each layer of the walls a little in or
+## out (its own width factor).
+func _carve_ravine(blocks: PackedInt32Array, cx: int, cz: int, seed_value: int, pos: Vector3,
+		width: float, yaw: float, pitch: float, max_y: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var center_x := cx * 16 + 8.0
+	var center_z := cz * 16 + 8.0
+	var length := RAVINE_RANGE * 16 - 16
+	length -= rng.randi_range(0, length / 4)
+	var start_dx := pos.x - center_x
+	var start_dz := pos.z - center_z
+	if sqrt(start_dx * start_dx + start_dz * start_dz) - length > 8.0 + 2.0 * (1.5 + width) * 3.0 + 2.0:
+		return
+	var layers := PackedFloat64Array()
+	layers.resize(max_y + 2)
+	var f := 1.0
+	for y in layers.size():
+		if y == 0 or rng.randi_range(0, 2) == 0:
+			var a := rng.randf()
+			f = 1.0 + a * rng.randf()
+		layers[y] = f * f
+	var yaw_change := 0.0
+	var pitch_change := 0.0
+	for step in length:
+		var radius := 1.5 + sin(step * PI / length) * width
+		var radius_y := radius * 3.0
+		radius *= rng.randf() * 0.25 + 0.75
+		radius_y *= rng.randf() * 0.25 + 0.75
+		pos += Vector3(cos(yaw) * cos(pitch), sin(pitch), sin(yaw) * cos(pitch))
+		pitch *= 0.7
+		pitch += pitch_change * 0.05
+		yaw += yaw_change * 0.05
+		pitch_change *= 0.8
+		yaw_change *= 0.5
+		var a := rng.randf()
+		var b := rng.randf()
+		pitch_change += (a - b) * rng.randf() * 2.0
+		a = rng.randf()
+		b = rng.randf()
+		yaw_change += (a - b) * rng.randf() * 4.0
+		if rng.randi_range(0, 3) == 0:
+			continue
+		var dx := pos.x - center_x
+		var dz := pos.z - center_z
+		var remaining := float(length - step)
+		var reach := width + 2.0 + 16.0
+		if dx * dx + dz * dz - remaining * remaining > reach * reach:
+			return
+		if absf(dx) > 8.0 + radius * 2.0 or absf(dz) > 8.0 + radius * 2.0:
+			continue
+		_carve_slice(blocks, cx, cz, pos, radius, radius_y, layers, max_y)
+
+
+func _carve_slice(blocks: PackedInt32Array, cx: int, cz: int, center: Vector3, radius: float, radius_y: float,
+		layers: PackedFloat64Array, top_y: int) -> void:
+	var min_x := maxi(floori(center.x - radius) - cx * 16 - 1, 0)
+	var max_x := mini(floori(center.x + radius) - cx * 16 + 1, 15)
+	var min_z := maxi(floori(center.z - radius) - cz * 16 - 1, 0)
+	var max_z := mini(floori(center.z + radius) - cz * 16 + 1, 15)
+	var min_y := maxi(floori(center.y - radius_y) - 1, 1)
+	var max_y := mini(floori(center.y + radius_y) + 1, top_y)
+	if min_x > max_x or min_z > max_z or min_y > max_y:
+		return
+	# Never open into water (seas, lakes).
+	for x in range(min_x, max_x + 1):
+		for z in range(min_z, max_z + 1):
+			for y in range(min_y, max_y + 2):
+				var j := x + 16 * (z + 16 * y)
+				if j < blocks.size() and blocks[j] == _water:
+					return
+	for x in range(min_x, max_x + 1):
+		var fx := (x + cx * 16 + 0.5 - center.x) / radius
+		for z in range(min_z, max_z + 1):
+			var fz := (z + cz * 16 + 0.5 - center.z) / radius
+			var across := fx * fx + fz * fz
+			if across >= 1.0:
+				continue
+			for y in range(max_y, min_y - 1, -1):
+				var fy := (y + 0.5 - center.y) / radius_y
+				if across * layers[y] + fy * fy / 6.0 < 1.0:
+					var i := x + 16 * (z + 16 * y)
+					if blocks[i] != _bedrock:
+						blocks[i] = Blocks.AIR
 
 
 ## Step 5: ore veins and dirt / gravel pockets, only inside stone.
