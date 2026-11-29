@@ -13,6 +13,8 @@ Sections:
 
 ## [Unreleased]
 
+## [0.1.3-beta] - 2026-11-29
+
 ### Added
 - Create New World is laid out anew: the world's name and the seed each have a button that makes up a random one ("The Puny Cottage", a random number); the game mode and the cheats side by side; a "World Settings" button; "Create New World" and "Cancel" each a row of its own.
 - World Settings of a new world (looking like the Options: pages on the left, rows with a line and a reset arrow): World Settings - the world's type, the bonus chest, and a Starting Biome switch with a list of biomes to search (the world's spawn is then put in the nearest stretch of that biome, up to about 10000 blocks away); Game Rules - every rule as the world starts (keep inventory, weather, daylight, fire spread, mob griefing, loot, block drops, random tick speed...); Mob Spawning - which creatures spawn by themselves. Kept in the world's file.
@@ -908,7 +910,8 @@ Sections:
 - Input actions in project settings: `move_*`, `sprint`.
 - README describing running, controls, and structure.
 
-[Unreleased]: https://github.com/MishaelS/voxel-engine/compare/v0.1.2-beta...HEAD
+[Unreleased]: https://github.com/MishaelS/voxel-engine/compare/v0.1.3-beta...HEAD
+[0.1.3-beta]: https://github.com/MishaelS/voxel-engine/compare/v0.1.2-beta...v0.1.3-beta
 [0.1.2-beta]: https://github.com/MishaelS/voxel-engine/compare/v0.1.1-beta...v0.1.2-beta
 [0.1.1-beta]: https://github.com/MishaelS/voxel-engine/compare/v0.1.0-beta...v0.1.1-beta
 [0.1.0-beta]: https://github.com/MishaelS/voxel-engine/compare/v0.0.33...v0.1.0-beta
