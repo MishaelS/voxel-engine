@@ -13,6 +13,10 @@ Sections:
 
 ## [Unreleased]
 
+### Changed
+- The title screen's background is a slideshow of pictures of the game's worlds instead of the turning panorama: twelve views (a glacier, taiga, tundra, the island, forested hills, rock arches, a savanna shore, a river through a forest, a swamp...), each shown for 9 seconds while it slowly comes closer and drifts aside, fading into the next over 2.5 seconds, in a shuffled order; smoothly (zoomed and moved in the picture itself, not by moving a whole-pixel box). A texture pack can bring its own (title/backgrounds/, png or jpg); its cube panorama still turns as before.
+- Skeletons' arrows can't be picked up any more: they break on stone and other hard blocks (the ones for a pickaxe) with a few splinters, and stick in soft ones (dirt, grass, sand, wood, leaves), where they stay for a minute (the player's: two, and picked up as before). Arrows now keep through a save whether they are stuck and whose they are.
+
 ## [0.1.3-beta] - 2026-11-29
 
 ### Added

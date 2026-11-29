@@ -1,7 +1,7 @@
 class_name TitleScreen
 extends Node3D
-## The title screen: a live, slightly blurred panorama (a floating island
-## building itself out of a generated world) behind the logo,
+## The title screen: pictures of the game's worlds slowly changing one into
+## another, slightly blurred (TitleSlideshow), behind the logo,
 ## a pulsing splash text and the main buttons: Singleplayer, Multiplayer and
 ## Texture Packs one under another, then Options and Quit Game with a
 ## square button on each side (Help & News, the language). Singleplayer opens the
@@ -44,7 +44,9 @@ func _ready() -> void:
 	get_tree().paused = false
 	GameInput.capture(false)
 	GameFolder.ensure()
-	add_child(TitlePanorama.new())
+	# The background: pictures of the game's worlds one after another
+	# (TitleSlideshow); a texture pack's cube panorama turns as before.
+	add_child(TitlePanorama.new() if not TitlePanorama.pack_faces().is_empty() else TitleSlideshow.new())
 
 	var layer := CanvasLayer.new()
 	add_child(layer)

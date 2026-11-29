@@ -226,6 +226,23 @@ static func pack_has(pack: String, file: String) -> bool:
 
 
 ## The bytes of a file from the packs on (the first that has it), or empty.
+## The files of the first active pack that has any in `folder` ("title/
+## backgrounds/"): their names in it.
+static func list_files(folder: String) -> PackedStringArray:
+	for pack in active():
+		var path: String = packs().get(pack, "")
+		if path == "":
+			continue
+		var names := PackedStringArray()
+		for file: String in _index(path):
+			if file.begins_with(folder) and not file.trim_prefix(folder).contains("/"):
+				names.append(file.trim_prefix(folder))
+		if not names.is_empty():
+			names.sort()
+			return names
+	return PackedStringArray()
+
+
 static func read_file(file: String) -> PackedByteArray:
 	for pack in active():
 		if pack_has(pack, file):

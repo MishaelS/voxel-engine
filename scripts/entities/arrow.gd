@@ -3,7 +3,10 @@ extends Entity
 ## Arrows like the classic game: shot from a bow (the player, skeletons),
 ## they fly along a falling curve (gravity 0.05, drag 0.99, slower in
 ## water), hurt the first creature they hit (4, pushing it back) and stick
-## in blocks, where they stay for a minute and can be picked up.
+## in blocks, where they stay for a while and can be picked up.
+## A monster's arrows (skeletons') are never picked up: they break on stone
+## and other hard blocks (the ones a pickaxe is for) and stick in soft ones
+## (dirt, grass, sand, wood, leaves), where they stay for a minute.
 
 const DAMAGE := 4
 ## How fast it falls (blocks per tick per tick): ours 0.05 (the player's bow
@@ -13,11 +16,15 @@ const BETA_GRAVITY := 0.03
 ## How much bigger than a player its box is for arrows (Beta's 0.3).
 const HIT_GROW := 0.3
 const STUCK_TICKS := 2400 # two minutes
+const MONSTER_STUCK_TICKS := 1200 # a minute (Beta's)
 
 var shooter: Node3D
 ## How hard the bow was drawn (0.1..1): the damage scales with it.
 var power := 1.0
 var stuck := false
+## Shot by a monster (a skeleton): never picked up, breaks on hard blocks.
+## Kept in the save (the shooter is not).
+var from_monster := false
 ## The block it is stuck in: when that is gone, the arrow falls again.
 var _stuck_in := Vector3i.ZERO
 var _stuck_ticks := 0
@@ -31,6 +38,7 @@ static func shoot(world: VoxelWorld, from: Vector3, at: Vector3, speed: float, s
 		lift: bool = true) -> Arrow:
 	var arrow := Arrow.new()
 	arrow.shooter = by
+	arrow.from_monster = by is Mob
 	var dir := (at - from).normalized()
 	if lift:
 		dir.y += Vector3(at - from).length() * 0.02 # aims a little high
@@ -100,9 +108,10 @@ func tick() -> void:
 		_stuck_ticks = 0
 	if stuck:
 		_stuck_ticks += 1
-		if _stuck_ticks > STUCK_TICKS:
+		if _stuck_ticks > (MONSTER_STUCK_TICKS if from_monster else STUCK_TICKS):
 			removed = true
-		_try_pickup()
+		if not from_monster:
+			_try_pickup()
 		return
 	var start := Vector3(_x, _y, _z)
 	var length := velocity.length()
@@ -154,6 +163,12 @@ func tick() -> void:
 		return
 	if block_hit.get("hit", false):
 		var point := start + velocity.normalized() * block_distance
+		if from_monster and breaks_on(block_hit.block):
+			# A skeleton's arrow on stone: it snaps, a few splinters and a crack.
+			world.particles.item_crumbs(Items.id_of("arrow"), point - velocity.normalized() * 0.1, -velocity.normalized() * 0.3, 6, 0.6)
+			Sounds.play("random/bowhit", point, 0.8, 1.7 / (randf() * 0.2 + 0.9))
+			removed = true
+			return
 		_x = point.x
 		_y = point.y
 		_z = point.z
@@ -169,6 +184,28 @@ func tick() -> void:
 	velocity.y -= fall_speed
 	if _y < Player.VOID_Y:
 		removed = true
+
+
+func save_state() -> Dictionary:
+	var state := super()
+	state.merge({"from_monster": from_monster, "stuck": stuck, "stuck_in": _stuck_in, "stuck_ticks": _stuck_ticks,
+		"fall": fall_speed})
+	return state
+
+
+func load_state(saved: Dictionary) -> void:
+	super(saved)
+	from_monster = bool(saved.get("from_monster", false))
+	stuck = bool(saved.get("stuck", false))
+	_stuck_in = saved.get("stuck_in", Vector3i.ZERO)
+	_stuck_ticks = int(saved.get("stuck_ticks", 0))
+	fall_speed = float(saved.get("fall", fall_speed))
+
+
+## Whether a monster's arrow breaks on the block instead of sticking in it:
+## the hard ones, which a pickaxe is for (stone, ores, bricks, obsidian...).
+static func breaks_on(id: int) -> bool:
+	return Blocks.get_type(id).tool == "pickaxe"
 
 
 ## Stuck arrows go back into the player's inventory when walked over.
