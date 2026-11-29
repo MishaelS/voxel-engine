@@ -161,7 +161,7 @@ static func _harden(world: VoxelWorld, pos: Vector3i) -> bool:
 	for offset: Vector3i in [Vector3i.UP, Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]:
 		if level_at(world, pos + offset, "water") >= 0:
 			var level := Blocks.liquid_level_table[world.get_block(pos)]
-			world.particles.smoke(Vector3(pos) + Vector3(0.5, 1.0, 0.5))
+			world.particles.hiss(Vector3(pos) + Vector3(0.5, 1.0, 0.5))
 			Sounds.play("random/fizz", Vector3(pos) + Vector3(0.5, 0.5, 0.5), 0.5, randf_range(2.6, 3.4) / 1.5)
 			world.set_block(pos, Blocks.id_of("obsidian" if level == 0 else "cobblestone"))
 			return true

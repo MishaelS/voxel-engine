@@ -13,6 +13,12 @@ Sections:
 
 ## [Unreleased]
 
+### Changed
+
+- Smoke of burning things uses the atlas's ash frames (the speckled smoke under the flame, thinning out as it rises): torches, lit furnaces, fire, burning creatures and items, lava pops.
+- A torch's flame is bigger (about twice the stick's width) and sits right on its tip, burning without gaps; on wall torches it is on the tip again instead of above it.
+- Lava meeting water hisses with a burst of dark ash, a little steam and a few embers instead of a plain puff of smoke.
+
 ## [0.1.4-beta] - 2026-11-29
 
 ### Changed

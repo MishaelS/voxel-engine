@@ -47,5 +47,5 @@ static func display_tick(world: VoxelWorld, pos: Vector3i, _rng: RandomNumberGen
 	if Blocks.family_of(id) == "wall_torch":
 		# Leaning away from the wall: the tip is higher and out from it.
 		var out := Vector3(Blocks.FACING_DIRECTIONS[Blocks.facing_table[id]])
-		tip = Vector3(pos) + Vector3(0.5, 0.92, 0.5) - out * 0.27
+		tip = Vector3(pos) + Vector3(0.5, 0.87, 0.5) - out * 0.26
 	world.particles.torch(tip)

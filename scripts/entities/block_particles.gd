@@ -54,8 +54,9 @@ const CRIT := [184, 208, Picture.SMALL]
 ## Animations: frames [x, y] of one size code, played over the particle's
 ## life. ANIMS order: GENERIC (smoke, big to small), SWEEP, BIG_SMOKE (big to
 ## small), SPLASH, POOF (shaded smoke, big to small), EXPLOSION (the big
-## cloud, bursting and breaking up).
-enum Anim { GENERIC, SWEEP, BIG_SMOKE, SPLASH, POOF, EXPLOSION }
+## cloud, bursting and breaking up), ASH (the speckled smoke under the
+## flame: thick specks thinning out as it rises; what burns gives it off).
+enum Anim { GENERIC, SWEEP, BIG_SMOKE, SPLASH, POOF, EXPLOSION, ASH }
 const ANIMS := [
 	[Picture.SMALL, [[272, 184], [272, 176], [272, 168], [272, 160], [272, 152], [272, 144], [272, 136], [272, 128]]],
 	[Picture.WIDE, [[160, 168], [192, 168], [224, 168], [0, 200], [32, 200], [64, 200], [96, 200], [128, 200]]],
@@ -64,6 +65,7 @@ const ANIMS := [
 	[Picture.SMALL, [[376, 64], [368, 64], [360, 64], [352, 64], [344, 64], [336, 64], [328, 64], [320, 64]]],
 	[Picture.BIG, [[320, 0], [336, 0], [352, 0], [368, 0], [320, 16], [336, 16], [352, 16], [368, 16],
 		[320, 32], [336, 32], [352, 32], [368, 32], [320, 48], [336, 48], [352, 48], [368, 48]]],
+	[Picture.SMALL, [[272, 112], [272, 104], [272, 96], [272, 88], [272, 80], [272, 72], [272, 64], [272, 56]]],
 ]
 
 ## Where Beta 1.7.3's particles.png has the pictures the atlas has (a
@@ -249,9 +251,29 @@ func embers(point: Vector3, amount: int = 1) -> void:
 		_add_picture(point, velocity, LAVA, _rng.randf_range(0.03, 0.06), Color.WHITE, _rng.randi_range(8, 18), 0.5)
 
 
+## Ash: speckled smoke off something burning, lit where it is, thinning
+## out as it rises; `gray`: how light (0 black).
+func ash(point: Vector3, amount: int = 1, size: float = 0.15, gray: float = 0.2, rise: float = 0.02) -> void:
+	for i in amount:
+		var g := clampf(gray + _rng.randf_range(-0.08, 0.08), 0.0, 1.0)
+		var velocity := Vector3(_rng.randf_range(-0.006, 0.006), rise * _rng.randf_range(0.6, 1.4), _rng.randf_range(-0.006, 0.006))
+		_add_anim(point, velocity, Anim.ASH, size * _rng.randf_range(0.8, 1.25), Color(g, g, g), _rng.randi_range(16, 30), -0.01, 0.05)
+
+
+## Lava meeting water: a hissing burst of dark ash and pale steam over the
+## cell, and a few embers thrown out (`top`: the middle of its top).
+func hiss(top: Vector3) -> void:
+	for i in 12:
+		var start := top + Vector3(_rng.randf_range(-0.5, 0.5), _rng.randf_range(-0.1, 0.3), _rng.randf_range(-0.5, 0.5))
+		ash(start, 1, _rng.randf_range(0.2, 0.35), 0.03, _rng.randf_range(0.03, 0.06))
+	steam(top, 2)
+	embers(top, 2)
+
+
 ## An item burning up in lava or fire: smoke, a flame and (in lava) embers.
 func burn(point: Vector3, in_lava: bool) -> void:
-	smoke(point + Vector3(0, 0.2, 0), 5)
+	for i in 5:
+		ash(point + Vector3(_rng.randf_range(-0.2, 0.2), 0.2, _rng.randf_range(-0.2, 0.2)), 1, 0.18, 0.2, 0.04)
 	for i in 2:
 		var start := point + Vector3(_rng.randf_range(-0.15, 0.15), _rng.randf_range(0.0, 0.25), _rng.randf_range(-0.15, 0.15))
 		_add_picture(start, Vector3(0, 0.01, 0), FLAME, 0.12, Color.WHITE, _rng.randi_range(6, 12), 0.0)
@@ -414,11 +436,11 @@ func heart(point: Vector3) -> void:
 	_add_picture(point, Vector3(0, 0.02, 0), HEART, 0.2, Color.WHITE, 25, 0.0)
 
 
-## A torch's tip: a wisp of smoke and a small flame.
+## A torch's tip: its flame sitting right on the top of the stick (about
+## twice the stick's width, wrapping its end) and dark ash rising off it.
 func torch(tip: Vector3) -> void:
-	var gray := _rng.randf_range(0.15, 0.3)
-	_add_anim(tip, Vector3(0, 0.01, 0), Anim.GENERIC, 0.12, Color(gray, gray, gray), _rng.randi_range(8, 16), -0.02, 0.0)
-	_add_picture(tip, Vector3.ZERO, FLAME, 0.1, Color.WHITE, _rng.randi_range(5, 10), 0.0)
+	ash(tip + Vector3(0, 0.12, 0), 1, 0.16, 0.12, 0.015)
+	_add_picture(tip + Vector3(0, 0.03, 0), Vector3.ZERO, FLAME, 0.25, Color.WHITE, _rng.randi_range(24, 34), 0.0) # (lasting until the next: no gaps)
 	if _rng.randf() < 0.12:
 		# Now and then a spark off the flame.
 		_add_picture(tip, Vector3(_rng.randf_range(-0.015, 0.015), _rng.randf_range(0.03, 0.07), _rng.randf_range(-0.015, 0.015)), LAVA,
@@ -429,6 +451,7 @@ func torch(tip: Vector3) -> void:
 func lava_pop(point: Vector3) -> void:
 	var velocity := Vector3(_rng.randf_range(-0.04, 0.04), _rng.randf_range(0.15, 0.3), _rng.randf_range(-0.04, 0.04))
 	_add_picture(point, velocity, LAVA, _rng.randf_range(0.1, 0.2), Color.WHITE, _rng.randi_range(16, 30), 0.75)
+	ash(point + Vector3(0, 0.1, 0), 1, 0.18, 0.15, 0.03)
 
 
 ## A lit furnace: flames licking out of its mouth, smoke curling up its
@@ -440,9 +463,7 @@ func furnace(pos: Vector3i, facing: int) -> void:
 	var mouth := Vector3(pos) + Vector3(0.5, 0.0, 0.5) + front * 0.52
 	for i in 2:
 		var start := mouth + side * _rng.randf_range(-0.3, 0.3) + Vector3(0, _rng.randf_range(0.1, 0.45), 0)
-		var gray := _rng.randf_range(0.15, 0.3)
-		_add_anim(start, Vector3(front.x * 0.004, _rng.randf_range(0.01, 0.03), front.z * 0.004), Anim.GENERIC, _rng.randf_range(0.12, 0.2),
-			Color(gray, gray, gray), _rng.randi_range(12, 26), -0.02, 0.0)
+		ash(start + front * 0.03, 1, _rng.randf_range(0.12, 0.18), 0.2, 0.02)
 		if i == 0 or _rng.randf() < 0.5:
 			var lick := mouth + side * _rng.randf_range(-0.25, 0.25) + Vector3(0, _rng.randf_range(0.08, 0.3), 0)
 			_add_picture(lick, Vector3(0, _rng.randf_range(0.0, 0.012), 0), FLAME, _rng.randf_range(0.1, 0.16), Color.WHITE, _rng.randi_range(8, 14), 0.0)
@@ -452,9 +473,7 @@ func furnace(pos: Vector3i, facing: int) -> void:
 			_rng.randf_range(0.03, 0.06), Color.WHITE, _rng.randi_range(10, 22), 0.5)
 	if _rng.randf() < 0.35:
 		var top := Vector3(pos) + Vector3(_rng.randf_range(0.2, 0.8), 1.02, _rng.randf_range(0.2, 0.8))
-		var gray := _rng.randf_range(0.3, 0.5)
-		_add_anim(top, Vector3(0, _rng.randf_range(0.02, 0.04), 0), Anim.GENERIC, _rng.randf_range(0.15, 0.28), Color(gray, gray, gray),
-			_rng.randi_range(20, 36), -0.01, 0.0)
+		ash(top, 1, _rng.randf_range(0.15, 0.25), 0.35, 0.03)
 
 
 ## A fire block: flames licking up out of it, sparks drifting off, smoke
@@ -468,16 +487,15 @@ func fire(pos: Vector3i) -> void:
 		var spark := base + Vector3(_rng.randf_range(0.2, 0.8), _rng.randf_range(0.5, 1.0), _rng.randf_range(0.2, 0.8))
 		_add_picture(spark, Vector3(_rng.randf_range(-0.02, 0.02), _rng.randf_range(0.04, 0.1), _rng.randf_range(-0.02, 0.02)), LAVA,
 			_rng.randf_range(0.03, 0.06), Color.WHITE, _rng.randi_range(14, 30), 0.12)
-	smoke(base + Vector3(0.5, 0.9, 0.5), 2)
+	for i in 2:
+		ash(base + Vector3(_rng.randf_range(0.2, 0.8), _rng.randf_range(0.8, 1.0), _rng.randf_range(0.2, 0.8)), 1, 0.2, 0.18, 0.04)
 
 
 ## Something on fire (a creature, a player): dark smoke off its top and
 ## sparks now and then; `box`: its body.
 func burning(box: AABB) -> void:
 	var top := box.position + Vector3(_rng.randf() * box.size.x, box.size.y * _rng.randf_range(0.6, 1.05), _rng.randf() * box.size.z)
-	var gray := _rng.randf_range(0.1, 0.3)
-	_add_anim(top, Vector3(0, _rng.randf_range(0.03, 0.06), 0), Anim.GENERIC, _rng.randf_range(0.15, 0.3), Color(gray, gray, gray),
-		_rng.randi_range(14, 28), -0.01, 0.0)
+	ash(top, 1, _rng.randf_range(0.15, 0.28), 0.15, 0.045)
 	if _rng.randf() < 0.4:
 		var from := box.position + Vector3(_rng.randf() * box.size.x, box.size.y * _rng.randf(), _rng.randf() * box.size.z)
 		_add_picture(from, Vector3(_rng.randf_range(-0.03, 0.03), _rng.randf_range(0.05, 0.12), _rng.randf_range(-0.03, 0.03)), LAVA,
