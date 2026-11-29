@@ -15,6 +15,9 @@ Sections:
 
 ### Added
 
+- Food heals little by little (half a heart every half second, a golden apple's fast) instead of at once; hits don't stop it and eating more adds to it. The health still to come shows as pale hearts after the red ones, and with food in hand the hearts it would heal pulse palely after those; the heart just healed flashes.
+- Rotten flesh heals a heart and sometimes (3 in 10) poisons: half a heart lost every 1.25 seconds, 4 times, never the last one; the hearts turn a dull olive green meanwhile ("You feel sick").
+- Pigs follow a player holding an apple, as well as wheat.
 - Arrows that hit the player stay stuck in it, like the modern game's: drawn sticking out of the body, arms, legs or head (third-person view, and on the other players in a network game), falling out one by one after a while; gone on death.
 - Ravines in new worlds, now and then: long, narrow, very deep cuts with walls uneven layer by layer, like the modern game's; never into water.
 - Trapdoors go on floors and under ceilings like the modern game's (in the lower or upper half of the cell, opening away from the player), and nothing has to hold them any more.
@@ -25,6 +28,7 @@ Sections:
 
 ### Changed
 
+- Meat and fish (raw, cooked, rotten) stack only 16 high.
 - Arrows are drawn in the color of planks instead of purple.
 - The boat is the color of planks (lighter) and faster: up to about 9 blocks a second.
 - Rain falls through open trapdoors.

@@ -287,6 +287,8 @@ func save_state() -> Dictionary:
 		"flying": flying, "selected_slot": selected_slot,
 		"inventory": inventory.save_state(), "armor": armor.save_state(), "spawn": spawn_point,
 		"health": health if not dead else MAX_HEALTH,
+		"heal_pending": heal_pending if not dead else 0,
+		"poison": poison if not dead else 0,
 		"alive_ticks": alive_ticks if not dead else 0,
 	}
 	if carrying() and not (carried.entity as Dictionary).is_empty():
@@ -304,6 +306,10 @@ func load_state(saved: Dictionary) -> void:
 	health = clampi(saved.get("health", MAX_HEALTH), 1, MAX_HEALTH)
 	spawn_point = saved.get("spawn", Vector3.INF)
 	alive_ticks = int(saved.get("alive_ticks", 0))
+	heal_pending = clampi(int(saved.get("heal_pending", 0)), 0, MAX_HEALTH)
+	poison = clampi(int(saved.get("poison", 0)), 0, POISON_POINTS)
+	_heal_timer = HEAL_TICKS
+	_poison_timer = POISON_TICKS
 	if saved.has("armor"):
 		armor.load_state(saved.armor)
 	if saved.has("inventory"):
@@ -611,6 +617,7 @@ func _tick() -> void:
 	if not dead:
 		_count_movement()
 		alive_ticks += 1
+		_tick_healing()
 		if stuck_arrows > 0:
 			_arrow_timer -= 1
 			if _arrow_timer <= 0:
@@ -1224,6 +1231,9 @@ func _die() -> void:
 	Stats.add("deaths")
 	alive_ticks = 0
 	stuck_arrows = 0
+	heal_pending = 0
+	poison = 0
+	_heal_fast = false
 	Sounds.play("damage/hurt", null, 1.0, 0.7)
 	dead = true
 	death_ticks = 0
@@ -1287,20 +1297,86 @@ func _tick_sleep() -> void:
 		wake_up()
 
 
-## Eats a food item like Beta 1.7.3: at once, healing right away (no
-## hunger in the classic game).
+## Eating (no hunger, like Beta 1.7.3) heals not at once but little by
+## little: the food's points come into `heal_pending` and are healed one
+## (half a heart) every HEAL_TICKS (a golden apple's every
+## HEAL_TICKS_GOLDEN); hits don't stop it, eating more adds to it (no more
+## than the health missing). StatusBars shows what is still to come, and
+## what the food in hand would heal.
+## Rotten flesh heals a little and now and then (ROTTEN_POISON) poisons:
+## half a heart lost every POISON_TICKS, POISON_POINTS times (never the
+## last one); the hearts are green meanwhile.
+const HEAL_TICKS := 10
+const HEAL_TICKS_GOLDEN := 2
+const ROTTEN_POISON := 0.3
+const POISON_TICKS := 25
+const POISON_POINTS := 4
+var heal_pending := 0
+var poison := 0 # points still to lose
+var _heal_timer := 0
+var _heal_fast := false
+var _poison_timer := 0
+
+
+## What eating `item_id` now would heal (the health missing after what is
+## still to come, at most the food's).
+func heal_preview(item_id: int) -> int:
+	var item := Items.get_type(item_id)
+	if item == null or item.food <= 0 or dead:
+		return 0
+	return clampi(MAX_HEALTH - health - heal_pending, 0, item.heal)
+
+
 func eat(item_id: int) -> void:
 	var item := Items.get_type(item_id)
-	if item != null and item.food > 0:
-		heal(item.heal)
+	if item == null or item.food <= 0:
+		return
+	heal_pending = mini(heal_pending + item.heal, maxi(MAX_HEALTH - health, 0))
+	if item.name == "golden_apple":
+		_heal_fast = true
+	if _heal_timer <= 0:
+		_heal_timer = HEAL_TICKS_GOLDEN if _heal_fast else HEAL_TICKS
+	if item.name == "rotten_flesh" and randf() < ROTTEN_POISON:
+		if poison == 0:
+			message.emit(Lang.t("You feel sick"))
+		poison = POISON_POINTS
+		_poison_timer = POISON_TICKS
 
 
-## Whether eating makes sense now: only when hurt (golden apples always).
+## The healing still to come and the poison, one point at a time.
+func _tick_healing() -> void:
+	if heal_pending > 0:
+		_heal_timer -= 1
+		if _heal_timer <= 0:
+			if health < MAX_HEALTH:
+				heal(1)
+				healed.emit()
+				Sounds.play("random/pop", null, 0.12, randf_range(1.6, 1.9))
+			heal_pending -= 1
+			_heal_timer = HEAL_TICKS_GOLDEN if _heal_fast else HEAL_TICKS
+			if heal_pending <= 0:
+				_heal_fast = false
+	if poison > 0:
+		_poison_timer -= 1
+		if _poison_timer <= 0:
+			poison -= 1
+			_poison_timer = POISON_TICKS
+			if health > 1 and not is_creative():
+				health -= 1
+				hurt_ticks = maxi(hurt_ticks, 4) # (the hearts blink)
+
+
+## Half a heart healed (StatusBars: that heart flashes).
+signal healed
+
+
+## Whether eating makes sense now: only when health is missing beyond what
+## is still being healed (golden apples always).
 func can_eat(item_id: int) -> bool:
 	var item := Items.get_type(item_id)
 	if item == null or item.food <= 0:
 		return false
-	return is_creative() or item.name == "golden_apple" or health < MAX_HEALTH
+	return is_creative() or item.name == "golden_apple" or health + heal_pending < MAX_HEALTH
 
 
 ## Fall damage like the classic game: distance fallen since last standing,

@@ -38,6 +38,10 @@ static var _icons := {} # id -> AtlasTexture
 static var _registered := _register_all()
 
 
+## Meat and fish (raw, cooked, rotten) stack only this high.
+const MEAT_STACK := 16
+
+
 static func _register_all() -> bool:
 	register(ItemType.make("stick", 53).set_fuel(100))
 	register(ItemType.make("coal", 7).set_fuel(1600))
@@ -89,8 +93,8 @@ static func _register_all() -> bool:
 	register(ItemType.make("golden_apple", 11).set_food(4, 1.2, 20))
 	register(ItemType.make("milk_bucket", 77).stack(1).set_container("bucket"))
 	register(ItemType.make("egg", 12).stack(16).set_food(1, 0.0, 1)) # (ours: Beta's eggs were only thrown)
-	register(ItemType.make("porkchop", 87).set_food(3, 0.3, 3))
-	register(ItemType.make("cooked_porkchop", 88).set_food(8, 0.8, 8))
+	register(ItemType.make("porkchop", 87).set_food(3, 0.3, 3).stack(MEAT_STACK))
+	register(ItemType.make("cooked_porkchop", 88).set_food(8, 0.8, 8).stack(MEAT_STACK))
 	register(ItemType.make("leather", 103))
 	register(ItemType.make("feather", 24))
 	register(ItemType.make("gunpowder", 40))
@@ -102,8 +106,8 @@ static func _register_all() -> bool:
 	register(ItemType.make("shears", 93).set_durability(238))
 	register(ItemType.make("music_disc_13", 240).stack(1))
 	register(ItemType.make("music_disc_cat", 241).stack(1))
-	register(ItemType.make("raw_fish", 89).set_food(2, 0.1, 2))
-	register(ItemType.make("cooked_fish", 90).set_food(5, 0.6, 5))
+	register(ItemType.make("raw_fish", 89).set_food(2, 0.1, 2).stack(MEAT_STACK))
+	register(ItemType.make("cooked_fish", 90).set_food(5, 0.6, 5).stack(MEAT_STACK))
 	_register_armor()
 	for dye: Array in NEW_DYES:
 		register(ItemType.make(dye[0], dye[1]))
@@ -120,10 +124,10 @@ static func _register_all() -> bool:
 	register(ItemType.make("quiver", 38).stack(1)) # (Beta's unused picture: Quiver)
 	# Meat from Beta 1.8 (pictures in items.png at Beta 1.8's places): what cows and
 	# chickens drop, cooked in a furnace; healing like its porkchop / fish.
-	register(ItemType.make("raw_beef", 105).set_food(3, 0.3, 3))
-	register(ItemType.make("cooked_beef", 106).set_food(8, 0.8, 8))
-	register(ItemType.make("raw_chicken", 121).set_food(2, 0.3, 2))
-	register(ItemType.make("cooked_chicken", 122).set_food(6, 0.6, 6))
+	register(ItemType.make("raw_beef", 105).set_food(3, 0.3, 3).stack(MEAT_STACK))
+	register(ItemType.make("cooked_beef", 106).set_food(8, 0.8, 8).stack(MEAT_STACK))
+	register(ItemType.make("raw_chicken", 121).set_food(2, 0.3, 2).stack(MEAT_STACK))
+	register(ItemType.make("cooked_chicken", 122).set_food(6, 0.6, 6).stack(MEAT_STACK))
 	# A wooden hammer (items.png 144): for now only given by commands (no
 	# recipe, not in the creative catalog), nothing of its own to do yet.
 	register(ItemType.make("wooden_hammer", 144).stack(1).set_fuel(200).commands_only())
@@ -131,8 +135,9 @@ static func _register_all() -> bool:
 	# 102, 118): smelted into ingots (the ore blocks still smelt too).
 	register(ItemType.make("raw_iron", 102))
 	register(ItemType.make("raw_gold", 118))
-	# What zombies drop (items.png 107), Beta 1.8's: eaten in need, it heals little.
-	register(ItemType.make("rotten_flesh", 107).set_food(4, 0.1, 1))
+	# What zombies drop (items.png 107), Beta 1.8's: eaten in need, it heals
+	# a heart and may poison (Player.eat).
+	register(ItemType.make("rotten_flesh", 107).set_food(4, 0.1, 2).stack(MEAT_STACK))
 	return true
 
 

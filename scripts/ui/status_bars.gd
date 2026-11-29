@@ -5,6 +5,10 @@ extends Control
 ## chestplates, filled from the right) on the right while armor is worn,
 ## air bubbles above the hearts under water. Hearts blink when the player
 ## is hurt and jitter at low health (4 half hearts or less).
+## Healing (Player: food heals little by little): the health still to come
+## shows as pale hearts after the red ones, what the food in hand would
+## heal as pale hearts pulsing after those; the heart just healed flashes;
+## poisoned (rotten flesh) the hearts are green.
 ## Hidden in creative.
 
 const P := UiTheme.PIXEL
@@ -14,6 +18,9 @@ const ICON := 9 * P
 const WIDTH := 182 * P
 const LOW_HEALTH := 4
 const ICONS_PATH := "res://assets/textures/gui/icons.png"
+const PENDING_TINT := Color(1, 1, 1, 0.45)
+## Seconds a healed heart flashes.
+const FLASH := 0.25
 
 @export var player: Player
 
@@ -21,6 +28,9 @@ var _heart_full: Texture2D
 var _heart_half: Texture2D
 var _heart_empty: Texture2D
 var _heart_blink: Texture2D
+## The hearts green (poisoned): the red ones' pictures recolored.
+var _poison_full: Texture2D
+var _poison_half: Texture2D
 var _armor_full: Texture2D
 var _armor_half: Texture2D
 var _armor_empty: Texture2D
@@ -28,6 +38,8 @@ var _bubble: Texture2D
 var _bubble_pop: Texture2D
 var _heart_jitter := PackedInt32Array()
 var _shown := ""
+var _flash := 0.0
+var _connected: Player
 
 
 func _ready() -> void:
@@ -40,6 +52,8 @@ func _ready() -> void:
 	_heart_blink = _icon(icons, 25, 0)
 	_heart_full = _icon(icons, 52, 0)
 	_heart_half = _icon(icons, 61, 0)
+	_poison_full = _green(_heart_full)
+	_poison_half = _green(_heart_half)
 	_armor_empty = _icon(icons, 16, 9)
 	_armor_half = _icon(icons, 25, 9)
 	_armor_full = _icon(icons, 34, 9)
@@ -57,15 +71,22 @@ func _ready() -> void:
 	_heart_jitter.resize(ICONS)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	visible = player != null and not player.is_creative() and not Screenshots.hud_off
 	if not visible:
 		return
+	if _connected != player:
+		_connected = player
+		player.healed.connect(func() -> void: _flash = FLASH)
+	_flash = maxf(_flash - delta, 0.0)
 	var low := player.health <= LOW_HEALTH and not player.dead
 	for i in ICONS:
 		_heart_jitter[i] = randi() % 2 if low else 0
 	# Redraw only when something visible changed.
-	var state := "%d %s %s %d %s" % [player.health, _blinking(), _heart_jitter, player.armor_value(), _bubbles()]
+	var preview := _preview()
+	var pulse := roundi((sin(Time.get_ticks_msec() / 160.0) * 0.5 + 0.5) * 8.0) if preview > 0 else 0
+	var state := "%d %s %s %d %s %d %d %d %d %d" % [player.health, _blinking(), _heart_jitter, player.armor_value(), _bubbles(),
+		player.heal_pending, preview, pulse, player.poison, ceili(_flash * 20.0)]
 	if state != _shown:
 		_shown = state
 		queue_redraw()
@@ -75,12 +96,35 @@ func _blinking() -> bool:
 	return player.hurt_ticks > 0 and (player.hurt_ticks / 3) % 2 == 1
 
 
+## What the food in hand would heal (0: none in hand, or nothing missing).
+func _preview() -> int:
+	if player.dead:
+		return 0
+	return player.heal_preview(player.held_block())
+
+
 func _draw() -> void:
-	var tint := Color.WHITE
+	var poisoned := player.poison > 0
+	var pending := mini(player.heal_pending, Player.MAX_HEALTH - player.health)
+	var preview := _preview()
+	var pulse := sin(Time.get_ticks_msec() / 160.0) * 0.5 + 0.5
 	for i in ICONS:
 		var position := Vector2(i * STEP, _heart_jitter[i] * P)
-		draw_texture(_heart_blink if _blinking() else _heart_empty, position, tint)
-		_draw_level(player.health - i * 2, position, _heart_full, _heart_half, tint)
+		draw_texture(_heart_blink if _blinking() else _heart_empty, position, Color.WHITE)
+		# Pale: the food in hand (pulsing), then the healing still to come.
+		if preview > 0:
+			_draw_level(player.health + pending + preview - i * 2, position, _heart_full, _heart_half,
+				Color(1, 1, 1, 0.2 + 0.4 * pulse))
+		if pending > 0:
+			_draw_level(player.health + pending - i * 2, position, _heart_full, _heart_half, PENDING_TINT)
+		_draw_level(player.health - i * 2, position, _poison_full if poisoned else _heart_full,
+			_poison_half if poisoned else _heart_half, Color.WHITE)
+	# The heart just healed flashes white.
+	if _flash > 0.0 and player.health > 0:
+		var last := (player.health - 1) / 2
+		var position := Vector2(last * STEP, _heart_jitter[last] * P)
+		var points := player.health - last * 2
+		draw_texture(_heart_full if points >= 2 else _heart_half, position, Color(1.6, 1.6, 1.6, _flash / FLASH))
 	var armor := player.armor_value()
 	if armor > 0:
 		for i in ICONS:
@@ -100,6 +144,19 @@ func _bubbles() -> Vector2i:
 	var full := ceili((player.air - 2) * 10.0 / Player.MAX_AIR)
 	var popping := ceili(player.air * 10.0 / Player.MAX_AIR) - full
 	return Vector2i(maxi(full, 0), maxi(popping, 0))
+
+
+## A heart's picture in a dull olive green (its red shades become olive
+## ones, like the modern game's poisoned hearts; quiet, not gaudy).
+static func _green(heart: Texture2D) -> ImageTexture:
+	var image := heart.get_image()
+	for y in image.get_height():
+		for x in image.get_width():
+			var c := image.get_pixel(x, y)
+			if c.a > 0.0 and c.r > c.g + 0.15:
+				var v := c.r
+				image.set_pixel(x, y, Color(v * 0.42 + c.g * 0.1, v * 0.55 + c.g * 0.15, v * 0.16, c.a))
+	return ImageTexture.create_from_image(image)
 
 
 ## Full icon for 2+ points left, half for 1.

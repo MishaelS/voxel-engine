@@ -203,6 +203,8 @@ const FIGHT_IN_SUN := 5.0
 ## Each animal's food (Release 1.0's: pigs ate wheat before carrots came):
 ## held, it draws them (TEMPT, stopping TEMPT_STOP away); fed, they breed.
 const FOODS := {"cow": "wheat", "sheep": "wheat", "pig": "wheat", "chicken": "seeds"}
+## What else draws them (TemptGoal) without making them breed.
+const TEMPTED_ALSO := {"pig": ["apple"]}
 const TEMPT := 10.0
 const TEMPT_STOP := 2.5
 ## Breeding like modern: in love this long, looking for a partner within
@@ -885,7 +887,7 @@ func _tempt_tick() -> bool:
 	var best = null
 	var best_distance := TEMPT
 	for who in _players():
-		if who == null or who.dead or who.held_block() != food:
+		if who == null or who.dead or (who.held_block() != food and not Items.name_of(who.held_block()) in TEMPTED_ALSO.get(mob_type, [])):
 			continue
 		var distance: float = (who.global_position as Vector3).distance_to(feet())
 		if distance < best_distance:
