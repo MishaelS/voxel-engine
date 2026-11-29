@@ -18,6 +18,9 @@ extends RefCounted
 ## - lava touching water hardens: a source into obsidian, flowing lava
 ##   into cobblestone; lava flowing down onto water turns it into stone.
 ## flow_vector() is the direction the current pushes entities.
+## Blocks with water in them (Blocks.wet_of: stairs, slabs, trapdoors, doors,
+## fences... like the modern game's waterlogged ones) are water sources
+## that stay: water flows out of them, never into them.
 
 const SETTINGS := {
 	"water": {"delay": 5, "step": 1, "infinite": true},
@@ -50,6 +53,8 @@ static func liquid_id(family: String, level: int) -> int:
 ## The level of `family` liquid at pos, -1 if something else is there.
 static func level_at(world: VoxelWorld, pos: Vector3i, family: String) -> int:
 	var id := world.get_block(pos)
+	if Blocks.dry_table[id] >= 0:
+		return 0 if family == "water" else -1 # water in a block: a source
 	if Blocks.liquid_table[id] == 0 or Blocks.family_of(id) != family:
 		return -1
 	return Blocks.liquid_level_table[id]
@@ -106,6 +111,31 @@ static func scheduled_tick(world: VoxelWorld, pos: Vector3i) -> void:
 		for offset in _flow_directions(world, pos, family):
 			if _can_flow_into(world, pos + offset):
 				_flow_into(world, pos + offset, family, spread)
+
+
+## A block with water in it: its own update (a door losing its ground...),
+## then its water ticks after water's delay.
+static func wet_update(world: VoxelWorld, pos: Vector3i, own: Callable) -> void:
+	if own.is_valid():
+		own.call(world, pos)
+	if Blocks.dry_table[world.get_block(pos)] >= 0:
+		world.schedule_tick(pos, SETTINGS.water.delay)
+
+
+## The water in a block flows out like a source's: down if it can, else to
+## the sides (toward the nearest drop).
+static func wet_tick(world: VoxelWorld, pos: Vector3i, own: Callable) -> void:
+	if own.is_valid():
+		own.call(world, pos)
+	if Blocks.dry_table[world.get_block(pos)] < 0:
+		return
+	var below := pos + Vector3i.DOWN
+	if _can_flow_into(world, below):
+		_flow_into(world, below, "water", 8)
+		return
+	for offset in _flow_directions(world, pos, "water"):
+		if _can_flow_into(world, pos + offset):
+			_flow_into(world, pos + offset, "water", SETTINGS.water.step)
 
 
 ## Lava sets things on fire like the classic game: on a random tick it

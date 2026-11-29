@@ -339,6 +339,8 @@ func _box_blocked(center: Vector3) -> bool:
 func _in_water(center: Vector3) -> bool:
 	var cell := Vector3i(center.floor())
 	var id := world.get_block(cell)
+	if Blocks.dry_table[id] >= 0:
+		return true # water in a block: full
 	if Blocks.liquid_table[id] == 0 or Blocks.family_of(id) != "water":
 		return false
 	return center.y < LiquidBehavior.surface_height(world, cell)

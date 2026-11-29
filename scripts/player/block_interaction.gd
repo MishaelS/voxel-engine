@@ -845,7 +845,9 @@ func _place_block(id: int) -> void:
 		id = Blocks.id_of(block.placed_as) # placed leaves never decay
 	if Blocks.collides_table[id] == 1 and player.intersects_shape(pos, id):
 		return # not inside the player (only the block's own shape: a ladder on the wall of the player's cell is fine)
-	if world.get_block(pos) != Blocks.AIR:
+	if world.get_block(pos) == Blocks.id_of("water") and Blocks.wet_table[id] >= 0:
+		id = Blocks.wet_table[id] # put into still water: it holds the water (modern game)
+	elif world.get_block(pos) != Blocks.AIR:
 		world.destroy_block(pos, true, true, false) # a plant or liquid in the way
 	if RailBehavior.is_rail(id):
 		if not Redstone.is_solid(world.get_block(pos + Vector3i.DOWN)):
@@ -1020,10 +1022,17 @@ func _strike_flint() -> void:
 ## An empty bucket scoops up a water or lava source.
 func _fill_bucket() -> void:
 	var hit := world.raycast(_ray[0], _ray[1], _ray[2], true)
-	if not hit.get("hit", false) or Blocks.liquid_level_table[hit.block] != 0:
+	if not hit.get("hit", false):
 		return
-	var filled := Items.id_of(Blocks.family_of(hit.block) + "_bucket")
-	world.set_block(hit.pos, Blocks.AIR)
+	var filled := -1
+	if Blocks.is_wet(hit.block):
+		filled = Items.id_of("water_bucket") # the water out of a block, the block stays
+		world.set_block(hit.pos, Blocks.dry_of(hit.block))
+	elif Blocks.liquid_level_table[hit.block] == 0:
+		filled = Items.id_of(Blocks.family_of(hit.block) + "_bucket")
+		world.set_block(hit.pos, Blocks.AIR)
+	else:
+		return
 	player.swing()
 	if player.is_creative():
 		return
@@ -1039,6 +1048,15 @@ func _fill_bucket() -> void:
 
 ## A filled bucket pours a source block out; the bucket stays.
 func _empty_bucket(family: String) -> void:
+	if family == "water" and target.get("hit", false) and Blocks.wet_table[target.block] >= 0:
+		# Into a block that can hold water (stairs, a slab, a trapdoor...): it
+		# fills with it, like the modern game.
+		world.set_block(target.pos, Blocks.wet_table[target.block])
+		Sounds.play("random/splash", Vector3(target.pos) + Vector3(0.5, 0.5, 0.5), 0.3, 1.4)
+		player.swing()
+		if not player.is_creative():
+			player.inventory.set_slot(player.selected_slot, Items.id_of("bucket"), 1)
+		return
 	var cell: Variant = _place_cell()
 	if cell == null:
 		return

@@ -41,6 +41,9 @@ struct Quad {
 struct Tables {
 	std::vector<uint8_t> opaque, layer, cull_self, collides, liquid, biome_tint, rotation, shape, plant_offset;
 	std::vector<int32_t> face_tiles, face_overlays, uv_mode, cull_group, liquid_level, model;
+	// What the liquid drawing sees in a cell (Blocks.fluid_table): blocks with
+	// water in them are still water there. Empty: every block is itself.
+	std::vector<int32_t> fluid;
 	std::vector<float> height;
 	std::vector<Color> tints;
 	std::vector<std::vector<Quad>> models;
@@ -540,6 +543,8 @@ void NativeMesher::set_tables(const Dictionary &d) {
 	t->cull_group = copy_of<int32_t>(PackedInt32Array(d["cull_group"]));
 	t->liquid_level = copy_of<int32_t>(PackedInt32Array(d["liquid_level"]));
 	t->model = copy_of<int32_t>(PackedInt32Array(d["model"]));
+	if (d.has("fluid"))
+		t->fluid = copy_of<int32_t>(PackedInt32Array(d["fluid"]));
 	t->height = copy_of<float>(PackedFloat32Array(d["height"]));
 	t->tints = copy_of<Color>(PackedColorArray(d["tints"]));
 	t->count = t->opaque.size();
@@ -568,6 +573,8 @@ void NativeMesher::set_tables(const Dictionary &d) {
 			t->face_tiles.size() >= n * 6 && t->face_overlays.size() >= n * 6 && t->uv_mode.size() >= n * 6 &&
 			t->cull_group.size() >= n && t->liquid_level.size() >= n && t->model.size() >= n &&
 			t->height.size() >= n && t->tints.size() >= n;
+	if (t->fluid.size() < n)
+		t->fluid.clear();
 	ERR_FAIL_COND_MSG(!ok, "NativeMesher: block tables of different sizes.");
 	std::shared_ptr<const Tables> shared = t;
 	std::atomic_store(&g_tables, shared);
@@ -615,6 +622,20 @@ Array NativeMesher::build_chunk(const Vector3i &coord, const PackedInt32Array &c
 			break;
 		}
 	if (see_through) {
+		// The translucent layer (water, ice) is built from what the liquid
+		// drawing sees: blocks with water in them are still water there, so
+		// water beside them joins up with no wall between, and their own
+		// water is drawn (the block itself in its own layer).
+		std::vector<int32_t> fluid;
+		bool wet = false;
+		if (!t->fluid.empty()) {
+			fluid = padded;
+			for (int32_t &id : fluid)
+				if (t->fluid[id] != id) {
+					id = t->fluid[id];
+					wet = true;
+				}
+		}
 		std::vector<int> cells[3];
 		for (int y = 0; y < SIZE; y++)
 			for (int z = 0; z < SIZE; z++) {
@@ -626,6 +647,8 @@ Array NativeMesher::build_chunk(const Vector3i &coord, const PackedInt32Array &c
 						continue;
 					const int layer = t->layer[id];
 					cells[layer == OPAQUE ? 0 : (layer == CUTOUT ? 1 : 2)].push_back(i);
+					if (wet && fluid[i] != id && layer != TRANSLUCENT)
+						cells[2].push_back(i); // its water
 				}
 			}
 		const bool colors = grass.size() == 256 && foliage.size() == 256;
@@ -636,7 +659,10 @@ Array NativeMesher::build_chunk(const Vector3i &coord, const PackedInt32Array &c
 				continue;
 			Surface s;
 			const bool translucent = layer == TRANSLUCENT;
-			build_layer(*t, in, cells[layer], !translucent && smooth > 0, !translucent && smooth >= 2, s);
+			Input layer_in = in;
+			if (translucent && wet)
+				layer_in.padded = fluid.data();
+			build_layer(*t, layer_in, cells[layer], !translucent && smooth > 0, !translucent && smooth >= 2, s);
 			if (!s.vertices.empty())
 				surfaces[layer] = s.to_arrays();
 		}

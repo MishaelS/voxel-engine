@@ -107,6 +107,10 @@ func _add_touch_controls() -> void:
 
 func _exit_tree() -> void:
 	Settings.forced.clear()
+	# An autosave's level file still being written on a worker thread: waited
+	# for (a worker task left behind made Godot crash on quitting).
+	if world and world.save:
+		world.save.finish_writing()
 	if is_inside_tree():
 		get_tree().auto_accept_quit = true
 

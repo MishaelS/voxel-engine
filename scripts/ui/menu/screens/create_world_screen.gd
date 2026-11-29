@@ -35,13 +35,13 @@ var on_play := Callable()
 
 var _name: LineEdit
 var _seed: LineEdit
-var _mode := 2
+var _mode := 0 # Survival, like the game
 var _mode_button: Button
 var _cheats_button: Button
 ## What World Settings edits (NewWorldSettingsScreen.new_draft).
 var _draft := NewWorldSettingsScreen.new_draft()
 ## Allow Cheats: follows the game mode (on in creative) until set by hand.
-var _cheats := true
+var _cheats := false
 var _cheats_set := false
 
 

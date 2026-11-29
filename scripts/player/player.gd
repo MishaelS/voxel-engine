@@ -813,8 +813,8 @@ func _touches_liquid_at(x: float, y: float, z: float, family: String) -> bool:
 		for bz in range(floori(z - HALF_WIDTH + 0.001), floori(z + HALF_WIDTH - 0.001) + 1):
 			for bx in range(floori(x - HALF_WIDTH + 0.001), floori(x + HALF_WIDTH - 0.001) + 1):
 				var id := world.get_block(Vector3i(bx, by, bz))
-				if liquid[id] == 1 and Blocks.family_of(id) == family:
-					return true
+				if (liquid[id] == 1 and Blocks.family_of(id) == family) or (family == "water" and Blocks.dry_table[id] >= 0):
+					return true # (water in a block too)
 	return false
 
 
@@ -1147,11 +1147,13 @@ func _update_acoustics() -> void:
 func eyes_in_water() -> bool:
 	var eye := eye_position()
 	var id := world.get_block(Vector3i(eye.floor())) if world else Blocks.AIR
+	if Blocks.dry_table[id] >= 0:
+		id = Blocks.id_of("water") # water in a block: still water
 	if Blocks.liquid_table[id] == 0 or Blocks.family_of(id) != "water":
 		return false
 	# Water above: this block is full (Beta's BlockFluids), no surface in it.
 	var above := world.get_block(Vector3i(eye.floor()) + Vector3i.UP)
-	if Blocks.liquid_table[above] == 1 and Blocks.family_of(above) == "water":
+	if Blocks.water_table[above] == 1:
 		return true
 	var level := Blocks.liquid_level_table[id]
 	var surface := floorf(eye.y) + (1.0 if level == 0 or level >= 8 else 1.0 - (level + 1) / 9.0)

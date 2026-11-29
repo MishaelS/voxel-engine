@@ -84,6 +84,9 @@ var drops: Array = []
 ## Liquid level like the classic game: 0 = source, 1..7 = flowing (lower
 ## and lower), 8 = falling; -1 = not a liquid.
 var liquid_level := -1
+## A block with water in it ("waterlogged", like the modern game): the id of
+## the same block without the water (Blocks.dry_table); -1 for the rest.
+var dry_id := -1
 ## Facing of oriented blocks: 0 = south (+Z), 1 = west, 2 = north, 3 =
 ## east (-1 = not oriented); `family` groups the facings and states.
 var facing := -1

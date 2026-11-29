@@ -131,7 +131,7 @@ static func prepare_native() -> bool:
 		"plant_offset": Blocks.plant_offset_table,
 		"uv_mode": Blocks.uv_mode_table, "cull_group": Blocks.cull_group_table,
 		"liquid_level": Blocks.liquid_level_table, "shape": Blocks.shape_table, "model": Blocks.model_table,
-		"models": models, "fast": Blocks.fast_tables(),
+		"models": models, "fast": Blocks.fast_tables(), "fluid": Blocks.fluid_table,
 	})
 	native = ClassDB.class_call_static("NativeMesher", "has_tables")
 	return native
@@ -455,6 +455,8 @@ static func build(padded: PackedInt32Array, light: PackedByteArray,
 	# Sort the chunk's blocks by render layer, then mesh layer by layer so the
 	# hot loop writes into plain local arrays.
 	var layer_of := Blocks.layer_table
+	var dry := Blocks.dry_table
+	var wet := false
 	var opaque_cells := PackedInt32Array()
 	var cutout_cells := PackedInt32Array()
 	var translucent_cells := PackedInt32Array()
@@ -473,6 +475,9 @@ static func build(padded: PackedInt32Array, light: PackedByteArray,
 					cutout_cells.append(i)
 				else:
 					translucent_cells.append(i)
+				if dry[id] >= 0 and layer != Blocks.Layer.TRANSLUCENT:
+					translucent_cells.append(i) # its water (below)
+					wet = true
 
 	var result := {}
 	var rotate := random_rotation and origin != null
@@ -485,7 +490,15 @@ static func build(padded: PackedInt32Array, light: PackedByteArray,
 	arrays = _build_layer(padded, light, cutout_cells, smooth, use_ao, grass, foliage, rotate, at, block_light)
 	if not arrays.is_empty():
 		result[Blocks.Layer.CUTOUT] = arrays
-	arrays = _build_layer(padded, light, translucent_cells, false, false, grass, foliage, rotate, at, block_light)
+	# The translucent layer (water, ice) from what the liquid drawing sees:
+	# blocks with water in them are still water there (NativeMesher too).
+	var fluid := padded
+	if wet:
+		fluid = padded.duplicate()
+		var fluid_of := Blocks.fluid_table
+		for k in fluid.size():
+			fluid[k] = fluid_of[fluid[k]]
+	arrays = _build_layer(fluid, light, translucent_cells, false, false, grass, foliage, rotate, at, block_light)
 	if not arrays.is_empty():
 		result[Blocks.Layer.TRANSLUCENT] = arrays
 	return result

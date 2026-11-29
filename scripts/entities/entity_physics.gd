@@ -161,6 +161,6 @@ static func touches_liquid(world: VoxelWorld, x: float, y: float, z: float, half
 		for bz in range(floori(z - half_width + 0.001), floori(z + half_width - 0.001) + 1):
 			for bx in range(floori(x - half_width + 0.001), floori(x + half_width - 0.001) + 1):
 				var id := world.get_block(Vector3i(bx, by, bz))
-				if liquid[id] == 1 and Blocks.family_of(id) == family:
-					return true
+				if (liquid[id] == 1 and Blocks.family_of(id) == family) or (family == "water" and Blocks.dry_table[id] >= 0):
+					return true # (water in a block too)
 	return false

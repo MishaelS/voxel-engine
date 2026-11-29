@@ -141,7 +141,7 @@ func _process(delta: float) -> void:
 	var eye := player.eye_position() if player else Vector3.ZERO
 	var eye_block := world.get_block(Vector3i(eye.floor())) if world else Blocks.AIR
 	in_lava = Blocks.liquid_table[eye_block] == 1 and Blocks.family_of(eye_block) == "lava"
-	underwater = Blocks.liquid_table[eye_block] == 1 and not in_lava
+	underwater = (Blocks.liquid_table[eye_block] == 1 and not in_lava) or Blocks.dry_table[eye_block] >= 0
 	_update_fog(to_sun)
 	_update_clouds(to_sun)
 	_update_overlay(eye)

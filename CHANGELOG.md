@@ -17,7 +17,16 @@ Sections:
 
 - Cobblestone under a grass block grows over with roots and in time turns into mossy cobblestone.
 - Leaves with air under them now and then drop a small leaf that drifts down swaying from side to side, as if the air pushed it, and melts away pixel by pixel.
+- Blocks can hold water, like the modern game's waterlogged ones: stairs, slabs, trapdoors, doors, fences, fence gates, ladders, signs and chests. One put into still water keeps the water, a water bucket fills one, an empty bucket or a sponge takes the water out. The water stays when the block opens, turns or changes its shape, is left as a source when the block is broken, flows out of it like out of a source and never into it. It is drawn inside the block and joins the water around; it can be swum in.
 - Swamps of new worlds have uneven ground: little humps of grass and small puddles scattered about (old worlds keep their land as it was).
+
+### Changed
+
+- Create New World starts in Survival mode (cheats off) instead of Creative.
+
+### Fixed
+
+- Godot could crash on quitting after an autosave: the level file still being written in the background is now waited for when the world closes.
 
 ## [0.1.5-beta] - 2026-11-29
 

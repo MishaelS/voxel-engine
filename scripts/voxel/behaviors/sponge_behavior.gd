@@ -14,7 +14,7 @@ const REACH := 2
 static func on_update(world: VoxelWorld, pos: Vector3i) -> void:
 	var touching := false
 	for offset in VoxelWorld.NEIGHBORS:
-		if _is_water(world.get_block(pos + offset)):
+		if _is_water(world.get_block(pos + offset)) or Blocks.dry_table[world.get_block(pos + offset)] >= 0:
 			touching = true
 			break
 	if not touching:
@@ -25,7 +25,11 @@ static func on_update(world: VoxelWorld, pos: Vector3i) -> void:
 		for dz in range(-REACH, REACH + 1):
 			for dx in range(-REACH, REACH + 1):
 				var cell := pos + Vector3i(dx, dy, dz)
-				if _is_water(world.get_block(cell)):
+				var there := world.get_block(cell)
+				if Blocks.dry_table[there] >= 0:
+					world.set_block(cell, Blocks.dry_table[there], false) # water out of a block: the block stays
+					drunk += 1
+				elif _is_water(there):
 					world.set_block(cell, Blocks.AIR, false)
 					drunk += 1
 	world.set_block(pos, Blocks.id_of("wet_sponge"), false)

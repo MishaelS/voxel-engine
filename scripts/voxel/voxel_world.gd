@@ -1549,6 +1549,14 @@ func set_block(pos: Vector3i, id: int, notify: bool = true) -> void:
 		return
 	var local := pos - coord * ChunkData.SIZE
 	var old := data.get_block(local.x, local.y, local.z)
+	if Blocks.dry_table[old] >= 0 and id != Blocks.dry_table[old]:
+		# Water in a block stays: the block opened, turned, changed its shape
+		# - still with water; broken (or gone) - the water is left. (Taking
+		# the water out sets the block without it: Blocks.dry_of.)
+		if id == Blocks.AIR:
+			id = Blocks.id_of("water")
+		elif Blocks.wet_table[id] >= 0:
+			id = Blocks.wet_table[id]
 	if old == id:
 		return
 	if remote and not _applying_network:

@@ -52,6 +52,18 @@ const UNTINTED := -3
 static var tints_linear := PackedColorArray()  # [id]
 # 1 if the block has a random tick handler: lets the world skip others fast.
 static var ticks_randomly := PackedByteArray()
+## Water in blocks ("waterlogged", like the modern game: stairs, slabs,
+## trapdoors, doors, fences, gates, ladders, signs, chests can stand in
+## water and hold it): each such block has a twin with water in it, its
+## name + "_wet", the same family (so behaviors see the same block) but not
+## in the family's list. wet_table: id -> its twin with water (-1: none);
+## dry_table: a twin with water -> the block without (-1: not one);
+## water_table: 1 where there is water to swim in (water and the twins);
+## fluid_table: what the liquid drawing sees there (the twins: still water).
+static var wet_table := PackedInt32Array()
+static var dry_table := PackedInt32Array()
+static var water_table := PackedByteArray()
+static var fluid_table := PackedInt32Array()
 # Light lost when passing through the block (0..15, see BlockType.light_opacity).
 static var light_opacity_table := PackedByteArray()
 ## 1 if entities collide with the block (see BlockType.collides).
@@ -297,7 +309,52 @@ static func _register_all() -> bool:
 	register(BlockType.cube("wet_sponge", 48).set_hardness(0.6).set_tint(Color(0.62, 0.68, 0.5)) \
 		.set_display_tick(Callable(SpongeBehavior, "display_tick")))
 	_set_flammability()
+	_register_wet()
 	return true
+
+
+## The blocks that can hold water, like the modern game's waterloggable
+## ones (and doors, here): their families.
+static func can_hold_water(family: String) -> bool:
+	if family.begins_with("double_"):
+		return false
+	return family.ends_with("_stairs") or family.ends_with("_stairs_top") or family.ends_with("_slab") \
+		or family.ends_with("_slab_top") or family.begins_with("trapdoor") or family.contains("_door_") \
+		or family in ["fence", "fence_gate", "fence_gate_open", "ladder", "sign", "wall_sign", "chest", "chest_left",
+			"chest_right"]
+
+
+## Every block that can hold water gets its twin with water (appended: ids
+## stay stable; a new kind added later goes after them).
+static func _register_wet() -> void:
+	var water := id_of("water")
+	for dry in types.size():
+		var block := types[dry]
+		if block.dry_id >= 0 or not can_hold_water(family_of(dry)):
+			continue
+		var wet := block.duplicate_type(block.name + "_wet")
+		wet.family = family_of(dry)
+		wet.dry_id = dry
+		wet.item = block.item if block.item != "" else block.name
+		wet.in_catalog = false
+		wet.light_opacity = maxi(block.light_opacity, types[water].light_opacity)
+		wet.on_update = Callable(LiquidBehavior, "wet_update").bind(block.on_update)
+		wet.scheduled_tick = Callable(LiquidBehavior, "wet_tick").bind(block.scheduled_tick)
+		register(wet)
+
+
+static func is_wet(id: int) -> bool:
+	return dry_table[id] >= 0
+
+
+## The block with water in it (itself if it has; -1 if it can't hold water).
+static func wet_of(id: int) -> int:
+	return id if dry_table[id] >= 0 else wet_table[id]
+
+
+## The block without its water (itself when there is none).
+static func dry_of(id: int) -> int:
+	return dry_table[id] if dry_table[id] >= 0 else id
 
 
 # --- Rails (stage 11) ------------------------------------------------------------------
@@ -1527,6 +1584,19 @@ static func register(block: BlockType) -> int:
 	if block.light_emission > 0:
 		glowing_ids.append(id)
 	var family := block.family if block.family != "" else block.name
+	wet_table.append(-1)
+	dry_table.append(block.dry_id)
+	water_table.append(1 if (block.liquid and family == "water") or block.dry_id >= 0 else 0)
+	fluid_table.append(id)
+	if block.dry_id >= 0:
+		# A twin with water: drawn like its block with still water in it; not
+		# one of the family's facings (Blocks.variant gives the dry ones).
+		wet_table[block.dry_id] = id
+		fluid_table[id] = _ids_by_name.get("water", id)
+		block.cull_group = types[block.dry_id].cull_group
+		cull_group_table.append(cull_group_table[block.dry_id])
+		biome_tint_table.append(block.biome_tint)
+		return id
 	if not _families.has(family):
 		_families[family] = []
 		if block.cull_self:
