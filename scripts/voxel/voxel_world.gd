@@ -2078,7 +2078,7 @@ func _run_near_emitters(handlers: PackedByteArray) -> void:
 	if _lively.size() != Blocks.count():
 		_lively.resize(Blocks.count())
 		for id in Blocks.count():
-			_lively[id] = 1 if handlers[id] == 1 and Blocks.liquid_table[id] == 0 else 0
+			_lively[id] = 1 if handlers[id] == 1 and Blocks.liquid_table[id] == 0 and not Blocks.get_type(id).name.contains("_leaves") else 0 # (leaves: plenty of them, the random ticks do)
 	var here := Vector3i(player.global_position.floor())
 	var low := Vector3i((here.x - 8) >> 4, (here.y - 8) >> 4, (here.z - 8) >> 4)
 	_emitter_turn += 1

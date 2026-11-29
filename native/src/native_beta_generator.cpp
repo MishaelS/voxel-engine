@@ -67,6 +67,11 @@ constexpr double SWAMP_LEVEL = 7.9;
 constexpr double SWAMP_FLAT = 9.0;
 constexpr double POOL_STRETCH = 0.3;
 constexpr double POOL_OVER = 0.04;
+// Uneven swamps (BetaGenerator.swamp_bumps: the same numbers).
+constexpr double BUMP_STRETCH = 2.5;
+constexpr double BUMP_SHIFT = 517.0;
+constexpr double BUMP_OVER = 0.16;
+constexpr double PUDDLE_UNDER = 0.2;
 constexpr double GLACIER_LEVEL = 8.45;
 constexpr double GLACIER_FLAT = 3.0;
 // Winter far away (BetaGenerator.far_winter_temperature: the same numbers).
@@ -231,6 +236,10 @@ void NativeBetaGenerator::set_new_biomes(bool value) {
 
 void NativeBetaGenerator::set_far_winter(bool value) {
 	far_winter = value;
+}
+
+void NativeBetaGenerator::set_swamp_bumps(bool value) {
+	swamp_bumps = value;
 }
 
 void NativeBetaGenerator::set_layout(int new_shift, bool new_deep, int height, bool new_tall) {
@@ -565,6 +574,16 @@ void NativeBetaGenerator::replace_surface(int32_t *blocks, int cx, int cz, const
 					if (new_biomes && biome == SWAMPLAND && y == SEA - 1 && blocks[i + 256] == AIR &&
 							noise2(DETAIL, wx * POOL_STRETCH, wz * POOL_STRETCH) > POOL_OVER)
 						blocks[i] = water;
+					if (swamp_bumps && biome == SWAMPLAND && (y == SEA - 1 || y == SEA) && blocks[i] == top && top != water &&
+							blocks[i + 256] == AIR) {
+						const double bump = noise2(DETAIL, wx * BUMP_STRETCH + BUMP_SHIFT, wz * BUMP_STRETCH);
+						if (bump > BUMP_OVER) {
+							blocks[i + 256] = top;
+							blocks[i] = filler;
+						} else if (y == SEA - 1 && bump < -PUDDLE_UNDER) {
+							blocks[i] = water;
+						}
+					}
 				} else if (depth_left > 0) {
 					depth_left--;
 					blocks[i] = filler;
@@ -1452,6 +1471,7 @@ void NativeBetaGenerator::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_layout", "shift", "deep", "height", "tall"), &NativeBetaGenerator::set_layout);
 	ClassDB::bind_method(D_METHOD("set_new_biomes", "value"), &NativeBetaGenerator::set_new_biomes);
 	ClassDB::bind_method(D_METHOD("set_far_winter", "value"), &NativeBetaGenerator::set_far_winter);
+	ClassDB::bind_method(D_METHOD("set_swamp_bumps", "value"), &NativeBetaGenerator::set_swamp_bumps);
 	ClassDB::bind_method(D_METHOD("generate_blocks", "cx", "cz"), &NativeBetaGenerator::generate_blocks);
 	ClassDB::bind_static_method("NativeBetaGenerator", D_METHOD("check_random", "seed", "count"),
 			&NativeBetaGenerator::check_random);

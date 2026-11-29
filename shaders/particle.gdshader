@@ -16,6 +16,7 @@ uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
 uniform vec2 atlas_size = vec2(512.0, 256.0);
 
 varying flat vec4 custom;
+varying flat float leaf;
 
 void vertex() {
 	custom = INSTANCE_CUSTOM;
@@ -28,7 +29,17 @@ void vertex() {
 		corner.x *= pixels.x / pixels.y;
 	}
 	vec3 center = (MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-	vec3 view_position = center + vec3(corner * INSTANCE_CUSTOM.w, 0.0);
+	// A negative size: a falling leaf (BlockParticles.falling_leaf), swaying
+	// from side to side as it comes down, as if the air pushed it about
+	// (the sway goes with its height: it rocks while falling, lies still).
+	leaf = INSTANCE_CUSTOM.w < 0.0 ? 1.0 : 0.0;
+	if (INSTANCE_CUSTOM.w < 0.0) {
+		vec3 at = MODEL_MATRIX[3].xyz;
+		float phase = at.y * 2.4 + at.x * 5.0 + at.z * 3.0;
+		vec3 sway = vec3(sin(phase), 0.0, cos(phase * 0.8)) * 0.22;
+		center = (VIEW_MATRIX * vec4(at + sway, 1.0)).xyz;
+	}
+	vec3 view_position = center + vec3(corner * abs(INSTANCE_CUSTOM.w), 0.0);
 	POSITION = PROJECTION_MATRIX * vec4(view_position, 1.0);
 	UV = INSTANCE_CUSTOM.yz + vec2(UV.x, UV.y) * span;
 }
@@ -44,5 +55,10 @@ void fragment() {
 	}
 	ALBEDO = texel.rgb * COLOR.rgb;
 	ALPHA = texel.a * COLOR.a;
+	if (leaf > 0.5) {
+		// Its last third: it melts away pixel by pixel.
+		float pick = fract(sin(dot(floor(UV * 16.0), vec2(12.9898, 78.233))) * 43758.5453);
+		ALPHA = texel.a < 0.5 || min(COLOR.a * 3.0, 1.0) <= pick ? 0.0 : 1.0;
+	}
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }

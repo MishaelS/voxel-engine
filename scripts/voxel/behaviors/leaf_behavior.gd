@@ -14,6 +14,16 @@ const MIN_DELAY := 20
 const MAX_DELAY := 200
 
 
+## Now and then (1 in FALL_CHANCE of the random display ticks) a leaf
+## drifts down from under leaves with air below them.
+const FALL_CHANCE := 100
+
+
+static func display_tick(world: VoxelWorld, pos: Vector3i, rng: RandomNumberGenerator) -> void:
+	if rng.randi_range(1, FALL_CHANCE) == 1 and world.get_block(pos + Vector3i.DOWN) == Blocks.AIR:
+		world.particles.falling_leaf(pos, world.get_block(pos))
+
+
 static func on_update(world: VoxelWorld, pos: Vector3i) -> void:
 	world.schedule_tick(pos, world.rng.randi_range(MIN_DELAY, MAX_DELAY))
 

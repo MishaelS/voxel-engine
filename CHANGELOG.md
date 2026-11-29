@@ -13,6 +13,12 @@ Sections:
 
 ## [Unreleased]
 
+### Added
+
+- Cobblestone under a grass block grows over with roots and in time turns into mossy cobblestone.
+- Leaves with air under them now and then drop a small leaf that drifts down swaying from side to side, as if the air pushed it, and melts away pixel by pixel.
+- Swamps of new worlds have uneven ground: little humps of grass and small puddles scattered about (old worlds keep their land as it was).
+
 ## [0.1.5-beta] - 2026-11-29
 
 ### Changed

@@ -57,8 +57,10 @@ var tall_terrain := false
 ## Which biomes the generator makes: 1 - the ones worlds had before the
 ## glacier and the marshy swamp (those worlds keep their land as it was,
 ## with no seams where it was not visited yet), 2 - with them, 3 - and the
-## winter biomes only far to the north and south, and rare (new worlds).
-const BIOMES_NOW := 3
+## winter biomes only far to the north and south, and rare, 4 - and a
+## swamp's ground uneven: little humps of grass and small puddles (new
+## worlds).
+const BIOMES_NOW := 4
 var biomes := 1
 ## Chosen when the world was made (Create New World > World Settings):
 ## the biome the player starts in ("": wherever the spawn falls), game rules

@@ -260,6 +260,20 @@ func ash(point: Vector3, amount: int = 1, size: float = 0.15, gray: float = 0.2,
 		_add_anim(point, velocity, Anim.ASH, size * _rng.randf_range(0.8, 1.25), Color(g, g, g), _rng.randi_range(16, 30), -0.01, 0.05)
 
 
+## A leaf drifting down from under a leaf block (`pos`): a bit of its
+## picture in the biome's color, falling slowly and swaying from side to
+## side (particle.gdshader: the negative size marks it), lying on the
+## ground a moment and melting away pixel by pixel.
+func falling_leaf(pos: Vector3i, block_id: int) -> void:
+	var start := Vector3(pos) + Vector3(_rng.randf_range(0.1, 0.9), -0.05, _rng.randf_range(0.1, 0.9))
+	var way := _rng.randf() * TAU
+	var drift := Vector3(cos(way), 0.0, sin(way)) * _rng.randf_range(0.01, 0.025)
+	var u := _rng.randi_range(0, 3) / 4.0
+	var v := _rng.randi_range(0, 3) / 4.0
+	_add(start, drift, Color(_tile_of(block_id), u, v, -_rng.randf_range(0.07, 0.1)), _tint_of(block_id, pos),
+		_rng.randi_range(100, 160), 0.03, true, -1, 0.0)
+
+
 ## Lava meeting water: a hissing burst of dark ash and pale steam over the
 ## cell, and a few embers thrown out (`top`: the middle of its top).
 func hiss(top: Vector3) -> void:

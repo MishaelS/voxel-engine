@@ -98,6 +98,14 @@ const SWAMP_FLAT := 9.0
 ## detail noise, stretched) is over the threshold: about 4 cells in 10.
 const POOL_STRETCH := 0.3
 const POOL_OVER := 0.04
+## Swamps of new worlds (WorldSave.biomes 4): uneven ground, little humps of
+## grass a block high and small puddles scattered about, where the detail
+## noise (squeezed: small spots) is over BUMP_OVER / under -PUDDLE_UNDER.
+const BUMP_STRETCH := 2.5
+const BUMP_SHIFT := 517.0
+const BUMP_OVER := 0.16
+const PUDDLE_UNDER := 0.2
+var swamp_bumps := false
 const GLACIER_LEVEL := 8.45
 const GLACIER_FLAT := 3.0
 const NEW_TREES := {"taiga": 8, "swampland": 5}
@@ -259,15 +267,19 @@ func set_layout(layout: Dictionary) -> void:
 	_cells = _h / GRID_Y
 	new_biomes = int(layout.get("biomes", 1)) >= 2
 	far_winter = int(layout.get("biomes", 1)) >= 3
+	swamp_bumps = int(layout.get("biomes", 1)) >= 4
 	for b in BIOME_NAMES.size():
 		var biome_name_key := BIOME_NAMES[b]
 		_biome_trees[b] = NEW_TREES[biome_name_key] if new_biomes and NEW_TREES.has(biome_name_key) else BIOMES[biome_name_key].trees
 	if _native:
 		_native.call("set_layout", _shift, _deep, _h, tall)
-		if _native.has_method("set_new_biomes") and (_native.has_method("set_far_winter") or not far_winter):
+		if _native.has_method("set_new_biomes") and (_native.has_method("set_far_winter") or not far_winter) \
+				and (_native.has_method("set_swamp_bumps") or not swamp_bumps):
 			_native.call("set_new_biomes", new_biomes)
 			if _native.has_method("set_far_winter"):
 				_native.call("set_far_winter", far_winter)
+			if _native.has_method("set_swamp_bumps"):
+				_native.call("set_swamp_bumps", swamp_bumps)
 		elif new_biomes:
 			_native = null # (an older native library: the script makes the new biomes)
 
@@ -808,6 +820,14 @@ func _replace_surface(blocks: PackedInt32Array, cx: int, cz: int, biomes: Packed
 					if new_biomes and biome == 2 and y == SEA - 1 and blocks[i + 256] == Blocks.AIR \
 							and _detail_noise.get_noise_2d(wx * POOL_STRETCH, wz * POOL_STRETCH) > POOL_OVER:
 						blocks[i] = water # (a swamp's pool: a block of water in the grass)
+					if swamp_bumps and biome == 2 and (y == SEA - 1 or y == SEA) and blocks[i] == top and top != water \
+							and blocks[i + 256] == Blocks.AIR:
+						var bump := _detail_noise.get_noise_2d(wx * BUMP_STRETCH + BUMP_SHIFT, wz * BUMP_STRETCH)
+						if bump > BUMP_OVER:
+							blocks[i + 256] = top # (a hump of grass)
+							blocks[i] = filler
+						elif y == SEA - 1 and bump < -PUDDLE_UNDER:
+							blocks[i] = water # (a small puddle)
 				elif depth_left > 0:
 					depth_left -= 1
 					blocks[i] = filler

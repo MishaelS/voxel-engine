@@ -114,7 +114,8 @@ static func _register_all() -> bool:
 	register(_grass("grass_taiga", GRASS_TAIGA))
 	register(_grass("grass_swamp", GRASS_SWAMP))
 	register(_grass("grass_savanna", GRASS_SAVANNA))
-	register(BlockType.cube("cobblestone", 16).set_hardness(2.0).set_tool("pickaxe", 0))
+	register(BlockType.cube("cobblestone", 16).set_hardness(2.0).set_tool("pickaxe", 0) \
+		.set_random_tick(Callable(MossBehavior, "random_tick")))
 	register(BlockType.cube("bedrock", 17).set_random_rotation(BlockType.Rotation.MIRROR).set_hardness(-1))
 	register(_falling(BlockType.cube("sand", 18).set_random_rotation().set_hardness(0.5).set_tool("shovel")))
 	register(_falling(BlockType.cube("gravel", 19).set_hardness(0.6).set_tool("shovel") \
@@ -130,13 +131,16 @@ static func _register_all() -> bool:
 	register(BlockType.column("spruce_log", 21, 116).set_hardness(2.0).set_tool("axe"))
 	register(BlockType.cube("oak_leaves", 52).set_layer(Layer.CUTOUT).set_tint(lush(FOLIAGE_OAK)).set_light_opacity(1) \
 		.set_hardness(0.2).set_drops(_leaf_drops("oak", true)).set_biome_tint(2).set_fast_tile(53) \
-		.set_on_update(Callable(LeafBehavior, "on_update")).set_scheduled_tick(Callable(LeafBehavior, "scheduled_tick")))
+		.set_on_update(Callable(LeafBehavior, "on_update")).set_scheduled_tick(Callable(LeafBehavior, "scheduled_tick")) \
+		.set_display_tick(Callable(LeafBehavior, "display_tick")))
 	register(BlockType.cube("birch_leaves", 52).set_layer(Layer.CUTOUT).set_tint(lush(FOLIAGE_BIRCH)).set_light_opacity(1) \
 		.set_hardness(0.2).set_drops(_leaf_drops("birch", false)).set_fast_tile(53) \
-		.set_on_update(Callable(LeafBehavior, "on_update")).set_scheduled_tick(Callable(LeafBehavior, "scheduled_tick")))
+		.set_on_update(Callable(LeafBehavior, "on_update")).set_scheduled_tick(Callable(LeafBehavior, "scheduled_tick")) \
+		.set_display_tick(Callable(LeafBehavior, "display_tick")))
 	register(BlockType.cube("spruce_leaves", 132).set_layer(Layer.CUTOUT).set_tint(lush(FOLIAGE_SPRUCE)).set_light_opacity(1) \
 		.set_hardness(0.2).set_drops(_leaf_drops("spruce", false)).set_fast_tile(133) \
-		.set_on_update(Callable(LeafBehavior, "on_update")).set_scheduled_tick(Callable(LeafBehavior, "scheduled_tick")))
+		.set_on_update(Callable(LeafBehavior, "on_update")).set_scheduled_tick(Callable(LeafBehavior, "scheduled_tick")) \
+		.set_display_tick(Callable(LeafBehavior, "display_tick")))
 	register(BlockType.cube("oak_planks", 4).set_hardness(2.0).set_tool("axe"))
 	register(BlockType.cube("birch_planks", 214).set_hardness(2.0).set_tool("axe"))
 	register(BlockType.cube("spruce_planks", 198).set_hardness(2.0).set_tool("axe"))
