@@ -198,7 +198,7 @@ const GUI_PARTS := {
 	"container/container3.png": ["gui/container.png", Vector2i(176, 167), [[Rect2i(0, 0, 176, 71), Vector2i(0, 0)], [Rect2i(0, 126, 176, 96), Vector2i(0, 71)]]],
 	"container/container4.png": ["gui/container.png", Rect2i(0, 0, 176, 222)],
 	"container/dispenser.png": ["gui/trap.png", Rect2i(0, 0, 176, 166)],
-	"container/container5.png": "res://assets/textures/extra/creative.png",
+	"container/container5.png": "res://assets/textures/gui/inventory_creative.png",
 }
 
 

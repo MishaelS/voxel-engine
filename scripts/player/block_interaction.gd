@@ -579,7 +579,7 @@ func _use() -> void:
 			_place_block(id)
 		return
 	if THROWN.has(item.name) and not player.can_eat(id):
-		_throw_projectile() # snowballs; eggs when not hungry for one
+		_throw_projectile() # snowballs and eggs (eggs aren't eaten, like Beta's)
 		return
 	if item.food > 0:
 		if player.can_eat(id):

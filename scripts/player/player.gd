@@ -1473,7 +1473,29 @@ func can_eat(item_id: int) -> bool:
 
 ## Fall damage like the classic game: distance fallen since last standing,
 ## minus 3 blocks, when landing. Water and flying reset it.
+## Falling into water: water a block deep (the bottom right under it)
+## takes half the fall's damage, deeper water none.
+var _fall_wet := false
+
+
 func _track_fall() -> void:
+	if in_water and not _fall_wet and not flying and _fall_distance > SAFE_FALL and world:
+		_fall_wet = true
+		# The whole water column it fell into (a fast fall is already under
+		# the surface when the water is first touched): up to the top, down
+		# to the bottom.
+		var cell := Vector3i(floori(_x), floori(_y + 0.4), floori(_z))
+		for k in 4:
+			if Blocks.water_table[world.get_block(cell + Vector3i.UP)] == 1:
+				cell += Vector3i.UP
+		var depth := 0
+		while depth < 3 and Blocks.water_table[world.get_block(cell + Vector3i(0, -depth, 0))] == 1:
+			depth += 1
+		if depth <= 1:
+			var harm := ceili((_fall_distance - SAFE_FALL) / 2.0)
+			damage(harm)
+			Sounds.play("damage/fallbig" if harm > 4 else "damage/fallsmall", Vector3(_x, _y, _z), 1.0, 1.0)
+	_fall_wet = in_water
 	if flying or in_water or in_lava:
 		_fall_distance = 0.0
 		return

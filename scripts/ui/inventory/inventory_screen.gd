@@ -3,9 +3,11 @@ extends Control
 ## Inventory windows like the classic game:
 ## - Inventory (E): survival (container0.png) with armor slots, a 2x2
 ##   crafting grid and the player turning toward the mouse
-##   (InventoryPlayerView), creative (container5.png): a catalog of every
-##   block and item, 8 x 9, scrolled by the wheel or its scrollbar, and the
-##   hotbar;
+##   (InventoryPlayerView), creative (gui/inventory_creative.png): a
+##   catalog of every block and item, 8 x 9, scrolled by the wheel or its
+##   scrollbar, and the hotbar; in creative two tabs left of the window
+##   switch between the catalog and the survival inventory (armor, the 2x2
+##   crafting grid), the last one chosen opening next time;
 ## - Crafting table (container1.png): a 3x3 crafting grid;
 ## - Chest (container3.png): its 27 slots; large chest (container4.png): the
 ##   two halves' 27 slots each, the left half on top;
@@ -54,7 +56,11 @@ const CATALOG_ROWS := 9
 ## thumb's picture (in the texture's top right corner), in texture pixels.
 const SCROLL_TRACK := Rect2i(156, 18, 12, 160)
 const SCROLL_THUMB := Rect2i(176, 0, 12, 15)
-const CREATIVE_WINDOW := Rect2i(0, 0, 176, 222)
+const CREATIVE_WINDOW := Rect2i(0, 0, 176, 208)
+## The creative window's hotbar (texture pixels from the top).
+const CREATIVE_HOTBAR_Y := 184
+## Creative: the catalog shown (true) or the survival inventory (the tabs).
+static var creative_catalog := true
 const TITLE_COLOR := Color("404040")
 const TOOLTIP_BACKGROUND := Color(0.063, 0.0, 0.063, 0.94)
 const TOOLTIP_BORDER := Color(0.31, 0.0, 1.0, 0.31)
@@ -176,7 +182,7 @@ func _open_mode(mode: Mode) -> void:
 		return
 	_open = true
 	_mode = mode
-	_creative = player.is_creative() and mode == Mode.INVENTORY
+	_creative = player.is_creative() and mode == Mode.INVENTORY and creative_catalog
 	if mode == Mode.INVENTORY:
 		Stats.grant("openInventory")
 	_craft_width = 3 if mode == Mode.CRAFTING_TABLE else 2
@@ -185,6 +191,46 @@ func _open_mode(mode: Mode) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	GameInput.lock()
 	GameInput.capture(false)
+	_refresh()
+
+
+## Creative: two tabs left of the window, the catalog's (a grass block)
+## and the survival inventory's (a chest); the one shown is pressed.
+func _add_creative_tabs() -> void:
+	var tabs := [[true, "grass_plains", Lang.t("Creative")], [false, "chest", Lang.t("Inventory")]]
+	for k in tabs.size():
+		var catalog: bool = tabs[k][0]
+		var tab := Button.new()
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.toggle_mode = true
+		tab.button_pressed = catalog == _creative
+		tab.tooltip_text = tabs[k][2]
+		tab.size = Vector2(24, 24) * P
+		tab.position = Vector2(-26, 4 + k * 26) * P
+		tab.mouse_filter = Control.MOUSE_FILTER_STOP
+		var icon := ItemSlotView.new()
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.position = Vector2(4, 4) * P
+		tab.add_child(icon)
+		icon.set_item(Blocks.id_of(tabs[k][1]), 1, false)
+		tab.pressed.connect(func() -> void: _show_catalog(catalog))
+		_window.add_child(tab)
+
+
+## Switches the creative window between the catalog and the survival
+## inventory (what is in the crafting grid goes back to the inventory; the
+## held stack stays held).
+func _show_catalog(catalog: bool) -> void:
+	creative_catalog = catalog
+	if _creative == catalog:
+		_build()
+		_refresh()
+		return
+	for i in _craft.size():
+		_give(_craft.id_at(i), _craft.count_at(i), _craft.damage_at(i))
+	_craft.clear()
+	_creative = catalog
+	_build()
 	_refresh()
 
 
@@ -337,6 +383,8 @@ func _build() -> void:
 	_window.offset_right = _window.offset_left + window_size.x
 	_window.offset_bottom = _window.offset_top + window_size.y
 	add_child(_window)
+	if _mode == Mode.INVENTORY and player.is_creative():
+		_add_creative_tabs()
 	if GameInput.touch:
 		# Larger for fingers, as far as the screen has room.
 		var room := minf(size.x / (window_size.x + 36 * P), size.y / window_size.y) * 0.97
@@ -357,7 +405,7 @@ func _build() -> void:
 		Mode.INVENTORY:
 			if _creative:
 				main_y = -1 # only the hotbar
-				hotbar_y = 198
+				hotbar_y = CREATIVE_HOTBAR_Y
 				_title("Creative", Vector2(8, 6))
 				for i in CATALOG_COLUMNS * CATALOG_ROWS:
 					_add_slot(Kind.CATALOG, i, Vector2i(8 + (i % CATALOG_COLUMNS) * 18, 18 + (i / CATALOG_COLUMNS) * 18))

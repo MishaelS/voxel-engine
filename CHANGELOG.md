@@ -15,32 +15,14 @@ Sections:
 
 ### Added
 
+- Creative inventory: the new window picture (gui/inventory_creative.png), and two tabs left of it switching between the catalog and the survival inventory (armor, the 2x2 crafting grid); the last one chosen opens next time.
 - Golden tools mine like with Silk Touch: the block itself comes out (stone, not cobblestone; the ore, not its coal; grass, glass, leaves, ice), failing now and then (the usual drops) - about 1 time in 20 with a new tool, up to 3 in 4 with one about to break. Not for blocks that never come out whole (beds, doors, double slabs, farmland, spawners, crops), and gold still can't mine what needs iron or diamond.
 - Dirt slabs (3 dirt in a row: 3 slabs; lower and upper; two make dirt). A lower dirt slab grows over with grass like dirt (grass slab, the green fringe on its sides) and dies back to a dirt slab like grass.
 - Stone slabs with the stone's own texture: 3 stone in a row make 3 of them (like the modern game), two make stone. Beta's slab of smooth stone (now "Smooth Stone Slab") is made by smelting them.
 - Lit redstone ore (walked on, hit, mined) gives the redstone wire next to it a weak signal (level 3), and its red specks shine in the dark while the stone around stays dark; its light is weaker (7).
 - Farmland gets wet in the rain (rain on the crop on it counts) and dries again little by little afterwards.
-
-### Fixed
-
-- Grass under a block with water in it turns into dirt like grass under water.
-
-### Added
-
 - Creative: flying about three times faster while Ctrl is held ("Fly Faster", rebindable in Controls).
-
-### Fixed
-
-- Creatures no longer spawn where a player can see them: a spot in front of a player (within their view), near enough and with nothing between their eyes and it is skipped, natural spawns and night hordes alike.
-- Respawning at a bed: on it if there is room above it, else on the nearest free spot on solid ground within 2 blocks of it; a bed walled in (or gone) sends the player to the world spawn with the classic game's message (it no longer stuck the player in the blocks over the bed).
-- In survival a view stuck inside a solid block no longer sees through it: the block's picture fills the view, darkened, like the classic game.
-
-### Added
-
 - New worlds: clay disks (round, radius 2-4, two blocks thick) on the floors of lakes, rivers and the sea, like the modern game's; clay blobs in the stone below the sea's level; and now and then a lake in a cavern deep down (water over its floor, air above, clay and gravel on the bottom), never close under the ground. Old worlds keep their land as it was.
-
-### Added
-
 - Food heals little by little (half a heart every half second, a golden apple's fast) instead of at once; hits don't stop it and eating more adds to it. The health still to come shows as pink hearts after the red ones (icons.png's own), and with food in hand the hearts it would heal pulse pink after those; the heart just healed flashes pink.
 - Rotten flesh heals a heart and sometimes (3 in 10) poisons: half a heart lost every 1.25 seconds, 4 times, never the last one; the hearts turn icons.png's olive ones meanwhile ("You feel sick").
 - Pigs follow a player holding an apple, as well as wheat.
@@ -54,6 +36,8 @@ Sections:
 
 ### Changed
 
+- Eggs can't be eaten any more, only thrown (like Beta's).
+- Falling into water only a block deep (the bottom right under it) takes half the fall's damage; deeper water still none.
 - Meat and fish (raw, cooked, rotten) stack only 16 high.
 - Arrows are drawn in the color of planks instead of purple.
 - The boat is the color of planks (lighter) and faster: up to about 9 blocks a second.
@@ -63,6 +47,10 @@ Sections:
 
 ### Fixed
 
+- Grass under a block with water in it turns into dirt like grass under water.
+- Creatures no longer spawn where a player can see them: a spot in front of a player (within their view), near enough and with nothing between their eyes and it is skipped, natural spawns and night hordes alike.
+- Respawning at a bed: on it if there is room above it, else on the nearest free spot on solid ground within 2 blocks of it; a bed walled in (or gone) sends the player to the world spawn with the classic game's message (it no longer stuck the player in the blocks over the bed).
+- In survival a view stuck inside a solid block no longer sees through it: the block's picture fills the view, darkened, like the classic game.
 - Creatures no longer hop again and again against a wall: they jump only onto a single block with room on top and over their heads.
 - Stairs put into water hold it like slabs (working out their corner shape took the water out), and so do fences joining their neighbors; floor signs with water in them keep their turn.
 
