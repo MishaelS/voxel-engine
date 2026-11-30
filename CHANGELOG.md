@@ -15,6 +15,10 @@ Sections:
 
 ### Added
 
+- New worlds: clay disks (round, radius 2-4, two blocks thick) on the floors of lakes, rivers and the sea, like the modern game's; clay blobs in the stone below the sea's level; and now and then a lake in a cavern deep down (water over its floor, air above, clay and gravel on the bottom), never close under the ground. Old worlds keep their land as it was.
+
+### Added
+
 - Food heals little by little (half a heart every half second, a golden apple's fast) instead of at once; hits don't stop it and eating more adds to it. The health still to come shows as pale hearts after the red ones, and with food in hand the hearts it would heal pulse palely after those; the heart just healed flashes.
 - Rotten flesh heals a heart and sometimes (3 in 10) poisons: half a heart lost every 1.25 seconds, 4 times, never the last one; the hearts turn a dull olive green meanwhile ("You feel sick").
 - Pigs follow a player holding an apple, as well as wheat.

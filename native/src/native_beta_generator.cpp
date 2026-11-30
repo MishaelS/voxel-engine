@@ -43,6 +43,17 @@ constexpr int CAVE_RANGE = 8;
 constexpr int RAVINE_CHANCE = 120;
 constexpr int RAVINE_RANGE = 8;
 constexpr int RAVINE_SALT = 3;
+// Clay and cavern lakes (BetaGenerator.clay_and_lakes: the same numbers).
+constexpr int CLAY_DISK_TRIES = 2;
+constexpr int CLAY_DISK_CHANCE = 3;
+constexpr int CLAY_BLOBS = 2;
+constexpr int CLAY_BLOB_SIZE = 20;
+constexpr int CAVE_LAKE_CHANCE = 14;
+constexpr int CAVE_LAKE_LOW = 12;
+constexpr int CAVE_LAKE_HIGH = 40;
+constexpr int CAVE_LAKE_HEIGHT = 10;
+constexpr int CAVE_LAKE_WATER = 3;
+constexpr int CAVE_LAKE_COVER = 8;
 constexpr int LAVA_LEVEL = 10;
 constexpr int SEA = 64;
 constexpr int LEGACY_CELLS = 16;
@@ -250,6 +261,10 @@ void NativeBetaGenerator::set_ravines(bool value) {
 	ravines = value;
 }
 
+void NativeBetaGenerator::set_clay_and_lakes(bool value) {
+	clay_and_lakes = value;
+}
+
 void NativeBetaGenerator::set_layout(int new_shift, bool new_deep, int height, bool new_tall) {
 	shift = std::clamp(new_shift, 0, LEGACY_SHIFT);
 	deep = new_deep;
@@ -347,6 +362,10 @@ PackedInt32Array NativeBetaGenerator::generate_blocks(int cx, int cz) const {
 	carve_caves(upper, upper_size, cx, cz, 2, 119, h - 8, -1);
 	if (ravines)
 		carve_ravines(upper, upper_size, cx, cz, h - 8);
+	if (clay_and_lakes) {
+		Pcg cave_lake(column_seed(cx, cz, 420));
+		place_cave_lake(upper, cave_lake);
+	}
 	Pcg rng(column_seed(cx, cz, 100));
 	{
 		Pcg lakes(column_seed(cx, cz, 250));
@@ -369,6 +388,10 @@ PackedInt32Array NativeBetaGenerator::generate_blocks(int cx, int cz) const {
 		place_dungeon(upper, dungeon, h);
 	}
 	place_ores(upper, upper_size, rng, top, false, tall);
+	if (clay_and_lakes) {
+		Pcg blobs(column_seed(cx, cz, 410));
+		place_clay_blobs(upper, upper_size, blobs, top);
+	}
 	place_trees(upper, cx, cz, biomes, rng);
 	{
 		Pcg plants(column_seed(cx, cz, 300));
@@ -377,6 +400,10 @@ PackedInt32Array NativeBetaGenerator::generate_blocks(int cx, int cz) const {
 	{
 		Pcg clays(column_seed(cx, cz, 400));
 		place_clay(upper, clays);
+	}
+	if (clay_and_lakes) {
+		Pcg disks(column_seed(cx, cz, 430));
+		place_clay_disks(upper, disks);
 	}
 	{
 		Pcg nature(column_seed(cx, cz, 500));
@@ -1460,6 +1487,101 @@ void NativeBetaGenerator::place_clay(int32_t *blocks, Pcg &rng) const {
 	}
 }
 
+// BetaGenerator._place_clay_disks: the same steps and random numbers.
+void NativeBetaGenerator::place_clay_disks(int32_t *blocks, Pcg &rng) const {
+	for (int t = 0; t < CLAY_DISK_TRIES; t++) {
+		if (rng.randi_range(0, CLAY_DISK_CHANCE - 1) != 0)
+			continue;
+		const int x0 = int(rng.randi_range(0, 15));
+		const int z0 = int(rng.randi_range(0, 15));
+		const int radius = int(rng.randi_range(2, 4));
+		int y = surface_y(blocks, x0, z0);
+		if (y <= 0 || blocks[idx(x0, y, z0)] != water)
+			continue;
+		while (y > 0 && blocks[idx(x0, y, z0)] == water)
+			y--;
+		for (int x = std::max(x0 - radius, 0); x <= std::min(x0 + radius, 15); x++)
+			for (int z = std::max(z0 - radius, 0); z <= std::min(z0 + radius, 15); z++) {
+				if ((x - x0) * (x - x0) + (z - z0) * (z - z0) > radius * radius)
+					continue;
+				for (int dy = -1; dy < 1; dy++) {
+					if (y + dy < 1)
+						continue;
+					const int i = idx(x, y + dy, z);
+					const int32_t here = blocks[i];
+					if (here == sand || here == dirt || here == gravel)
+						blocks[i] = clay;
+				}
+			}
+	}
+}
+
+// BetaGenerator._place_clay_blobs.
+void NativeBetaGenerator::place_clay_blobs(int32_t *blocks, int size, Pcg &rng, int top) const {
+	for (int vein = 0; vein < CLAY_BLOBS; vein++) {
+		const double a = rng.randf() * 16.0;
+		const int64_t b = rng.randi_range(0, SEA - 1);
+		const double c = rng.randf() * 16.0;
+		place_vein(blocks, size, rng, clay, CLAY_BLOB_SIZE, float(a), float(b), float(c), top);
+	}
+}
+
+// BetaGenerator._place_cave_lake.
+void NativeBetaGenerator::place_cave_lake(int32_t *blocks, Pcg &rng) const {
+	if (rng.randi_range(0, CAVE_LAKE_CHANCE - 1) != 0)
+		return;
+	const int floor_y = int(rng.randi_range(CAVE_LAKE_LOW, CAVE_LAKE_HIGH));
+	const int ground = surface_y(blocks, 8, 8);
+	if (floor_y + CAVE_LAKE_HEIGHT + CAVE_LAKE_COVER > ground)
+		return;
+	std::vector<uint8_t> shape(16 * 16 * CAVE_LAKE_HEIGHT, 0);
+	const int64_t blobs = rng.randi_range(5, 9);
+	for (int64_t blob = 0; blob < blobs; blob++) {
+		const double sx = rng.randf() * 6.0 + 5.0;
+		const double sy = rng.randf() * 3.0 + 4.0;
+		const double sz = rng.randf() * 6.0 + 5.0;
+		const double cx = rng.randf() * (16.0 - sx - 2.0) + 1.0 + sx / 2.0;
+		const double cy = rng.randf() * (CAVE_LAKE_HEIGHT - sy - 2.0) + 1.0 + sy / 2.0;
+		const double cz = rng.randf() * (16.0 - sz - 2.0) + 1.0 + sz / 2.0;
+		for (int lx = 1; lx < 15; lx++)
+			for (int lz = 1; lz < 15; lz++)
+				for (int ly = 1; ly < CAVE_LAKE_HEIGHT - 1; ly++) {
+					const double dx = (lx + 0.5 - cx) / (sx / 2.0);
+					const double dy = (ly + 0.5 - cy) / (sy / 2.0);
+					const double dz = (lz + 0.5 - cz) / (sz / 2.0);
+					if (dx * dx + dy * dy + dz * dz < 1.0)
+						shape[size_t(lx + 16 * (lz + 16 * ly))] = 1;
+				}
+	}
+	for (size_t i = 0; i < shape.size(); i++)
+		if (shape[i] == 1) {
+			const int32_t block = blocks[idx(int(i % 16), floor_y + int(i / 256), int((i / 16) % 16))];
+			if (block == water || block == lava)
+				return;
+		}
+	for (size_t i = 0; i < shape.size(); i++) {
+		if (shape[i] == 0)
+			continue;
+		const int x = int(i % 16);
+		const int z = int((i / 16) % 16);
+		const int ly = int(i / 256);
+		const int j = idx(x, floor_y + ly, z);
+		if (blocks[j] == bedrock)
+			continue;
+		blocks[j] = ly < CAVE_LAKE_WATER ? water : AIR;
+		if (ly == 0 || shape[i - 256] == 0) {
+			const int below = idx(x, floor_y + ly - 1, z);
+			if (blocks[below] == stone) {
+				const int64_t pick = rng.randi_range(0, 5);
+				if (pick == 0)
+					blocks[below] = clay;
+				else if (pick == 1)
+					blocks[below] = gravel;
+			}
+		}
+	}
+}
+
 void NativeBetaGenerator::place_cacti(int32_t *blocks, const uint8_t *biomes, Pcg &rng) const {
 	if (biomes[8 * 16 + 8] != DESERT)
 		return;
@@ -1608,6 +1730,7 @@ void NativeBetaGenerator::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_far_winter", "value"), &NativeBetaGenerator::set_far_winter);
 	ClassDB::bind_method(D_METHOD("set_swamp_bumps", "value"), &NativeBetaGenerator::set_swamp_bumps);
 	ClassDB::bind_method(D_METHOD("set_ravines", "value"), &NativeBetaGenerator::set_ravines);
+	ClassDB::bind_method(D_METHOD("set_clay_and_lakes", "value"), &NativeBetaGenerator::set_clay_and_lakes);
 	ClassDB::bind_method(D_METHOD("generate_blocks", "cx", "cz"), &NativeBetaGenerator::generate_blocks);
 	ClassDB::bind_static_method("NativeBetaGenerator", D_METHOD("check_random", "seed", "count"),
 			&NativeBetaGenerator::check_random);

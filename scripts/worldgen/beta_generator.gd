@@ -113,6 +113,23 @@ const RAVINE_CHANCE := 120
 const RAVINE_RANGE := 8
 const RAVINE_SALT := 3
 var ravines := false
+## New worlds (WorldSave.biomes 6): clay disks on the floors of water
+## (_place_clay_disks), clay blobs in the stone (_place_clay_blobs) and
+## lakes in caverns deep down (_place_cave_lake).
+var clay_and_lakes := false
+const CLAY_DISK_TRIES := 2
+const CLAY_DISK_CHANCE := 3 # 1 try in this many makes one
+const CLAY_BLOBS := 2
+const CLAY_BLOB_SIZE := 20
+## A cavern lake in 1 column in CAVE_LAKE_CHANCE, its floor between these
+## heights (the classic part's), at least CAVE_LAKE_COVER under the ground;
+## CAVE_LAKE_HEIGHT high with CAVE_LAKE_WATER layers of water.
+const CAVE_LAKE_CHANCE := 14
+const CAVE_LAKE_LOW := 12
+const CAVE_LAKE_HIGH := 40
+const CAVE_LAKE_HEIGHT := 10
+const CAVE_LAKE_WATER := 3
+const CAVE_LAKE_COVER := 8
 const GLACIER_LEVEL := 8.45
 const GLACIER_FLAT := 3.0
 const NEW_TREES := {"taiga": 8, "swampland": 5}
@@ -276,6 +293,7 @@ func set_layout(layout: Dictionary) -> void:
 	far_winter = int(layout.get("biomes", 1)) >= 3
 	swamp_bumps = int(layout.get("biomes", 1)) >= 4
 	ravines = int(layout.get("biomes", 1)) >= 5
+	clay_and_lakes = int(layout.get("biomes", 1)) >= 6
 	for b in BIOME_NAMES.size():
 		var biome_name_key := BIOME_NAMES[b]
 		_biome_trees[b] = NEW_TREES[biome_name_key] if new_biomes and NEW_TREES.has(biome_name_key) else BIOMES[biome_name_key].trees
@@ -283,7 +301,8 @@ func set_layout(layout: Dictionary) -> void:
 		_native.call("set_layout", _shift, _deep, _h, tall)
 		if _native.has_method("set_new_biomes") and (_native.has_method("set_far_winter") or not far_winter) \
 				and (_native.has_method("set_swamp_bumps") or not swamp_bumps) \
-				and (_native.has_method("set_ravines") or not ravines):
+				and (_native.has_method("set_ravines") or not ravines) \
+				and (_native.has_method("set_clay_and_lakes") or not clay_and_lakes):
 			_native.call("set_new_biomes", new_biomes)
 			if _native.has_method("set_far_winter"):
 				_native.call("set_far_winter", far_winter)
@@ -291,6 +310,8 @@ func set_layout(layout: Dictionary) -> void:
 				_native.call("set_swamp_bumps", swamp_bumps)
 			if _native.has_method("set_ravines"):
 				_native.call("set_ravines", ravines)
+			if _native.has_method("set_clay_and_lakes"):
+				_native.call("set_clay_and_lakes", clay_and_lakes)
 		elif new_biomes:
 			_native = null # (an older native library: the script makes the new biomes)
 
@@ -645,14 +666,20 @@ func _generate_upper(blocks: PackedInt32Array, cx: int, cz: int) -> void:
 	_carve_caves(blocks, cx, cz, 2, 119, _h - 8, -1)
 	if ravines:
 		_carve_ravines(blocks, cx, cz, _h - 8)
+	if clay_and_lakes:
+		_place_cave_lake(blocks, column_rng(cx, cz, 420))
 	var rng := column_rng(cx, cz, 100)
 	_place_water_lake(blocks, column_rng(cx, cz, 250))
 	_place_lava_lake(blocks, column_rng(cx, cz, 200))
 	DungeonBehavior.place(blocks, column_rng(cx, cz, 600), _h, _dungeon_ids)
 	_place_ores(blocks, rng, top, ORES, [] as Array if not tall else UPPER_ORES)
+	if clay_and_lakes:
+		_place_clay_blobs(blocks, column_rng(cx, cz, 410), top)
 	_place_trees(blocks, cx, cz, biomes, rng)
 	_place_plants(blocks, biomes, column_rng(cx, cz, 300))
 	_place_clay(blocks, column_rng(cx, cz, 400))
+	if clay_and_lakes:
+		_place_clay_disks(blocks, column_rng(cx, cz, 430))
 	var nature := column_rng(cx, cz, 500)
 	_place_cacti(blocks, biomes, nature)
 	_place_sugar_cane(blocks, nature)
@@ -1329,6 +1356,105 @@ func _place_clay(blocks: PackedInt32Array, rng: RandomNumberGenerator) -> void:
 					var here := blocks[i]
 					if here == _id["sand"] or here == _id["dirt"] or here == _id["gravel"]:
 						blocks[i] = clay
+
+
+## Clay disks like the modern game's: round patches of clay (radius 2..4,
+## two blocks thick) on the floor of any water - lakes, rivers, the sea -
+## in place of its sand, dirt and gravel (NativeBetaGenerator.place_clay_disks).
+func _place_clay_disks(blocks: PackedInt32Array, rng: RandomNumberGenerator) -> void:
+	var clay: int = _id["clay"]
+	var sand: int = _id["sand"]
+	var dirt: int = _id["dirt"]
+	var gravel: int = _id["gravel"]
+	for t in CLAY_DISK_TRIES:
+		if rng.randi_range(0, CLAY_DISK_CHANCE - 1) != 0:
+			continue
+		var x0 := rng.randi_range(0, 15)
+		var z0 := rng.randi_range(0, 15)
+		var radius := rng.randi_range(2, 4)
+		var y := _surface_y(blocks, x0, z0)
+		if y <= 0 or blocks[index(x0, y, z0)] != _water:
+			continue
+		while y > 0 and blocks[index(x0, y, z0)] == _water:
+			y -= 1
+		for x in range(maxi(x0 - radius, 0), mini(x0 + radius, 15) + 1):
+			for z in range(maxi(z0 - radius, 0), mini(z0 + radius, 15) + 1):
+				if (x - x0) * (x - x0) + (z - z0) * (z - z0) > radius * radius:
+					continue
+				for dy in range(-1, 1):
+					if y + dy < 1:
+						continue
+					var i := index(x, y + dy, z)
+					var here := blocks[i]
+					if here == sand or here == dirt or here == gravel:
+						blocks[i] = clay
+
+
+## Clay blobs: veins of clay in the stone below the sea's level, like the
+## dirt and gravel pockets (NativeBetaGenerator.place_clay_blobs).
+func _place_clay_blobs(blocks: PackedInt32Array, rng: RandomNumberGenerator, top: int) -> void:
+	var clay: int = _id["clay"]
+	var stone: int = _id["stone"]
+	for vein in CLAY_BLOBS:
+		var start := Vector3(rng.randf() * 16.0, rng.randi_range(0, SEA - 1), rng.randf() * 16.0)
+		_place_vein(blocks, rng, clay, stone, CLAY_BLOB_SIZE, start, top)
+
+
+## A lake in a cavern deep down: blobs of room in the stone (CAVE_LAKE_HEIGHT
+## high), the lowest CAVE_LAKE_WATER layers water, air over it, patches of
+## clay and gravel on its floor. Not where it would meet water or lava, and
+## not near the ground's top (NativeBetaGenerator.place_cave_lake).
+func _place_cave_lake(blocks: PackedInt32Array, rng: RandomNumberGenerator) -> void:
+	if rng.randi_range(0, CAVE_LAKE_CHANCE - 1) != 0:
+		return
+	var floor_y := rng.randi_range(CAVE_LAKE_LOW, CAVE_LAKE_HIGH)
+	var ground := _surface_y(blocks, 8, 8)
+	if floor_y + CAVE_LAKE_HEIGHT + CAVE_LAKE_COVER > ground:
+		return
+	var shape := PackedByteArray()
+	shape.resize(16 * 16 * CAVE_LAKE_HEIGHT)
+	for blob in rng.randi_range(5, 9):
+		var sx := rng.randf() * 6.0 + 5.0
+		var sy := rng.randf() * 3.0 + 4.0
+		var sz := rng.randf() * 6.0 + 5.0
+		var cx := rng.randf() * (16.0 - sx - 2.0) + 1.0 + sx / 2.0
+		var cy := rng.randf() * (CAVE_LAKE_HEIGHT - sy - 2.0) + 1.0 + sy / 2.0
+		var cz := rng.randf() * (16.0 - sz - 2.0) + 1.0 + sz / 2.0
+		for lx in range(1, 15):
+			for lz in range(1, 15):
+				for ly in range(1, CAVE_LAKE_HEIGHT - 1):
+					var dx := (lx + 0.5 - cx) / (sx / 2.0)
+					var dy := (ly + 0.5 - cy) / (sy / 2.0)
+					var dz := (lz + 0.5 - cz) / (sz / 2.0)
+					if dx * dx + dy * dy + dz * dz < 1.0:
+						shape[lx + 16 * (lz + 16 * ly)] = 1
+	for i in shape.size():
+		if shape[i] == 1:
+			var block := blocks[index(i % 16, floor_y + i / 256, (i / 16) % 16)]
+			if block == _water or block == _lava:
+				return
+	var clay: int = _id["clay"]
+	var gravel: int = _id["gravel"]
+	var stone: int = _id["stone"]
+	for i in shape.size():
+		if shape[i] == 0:
+			continue
+		var x := i % 16
+		var z := (i / 16) % 16
+		var ly := i / 256
+		var j := index(x, floor_y + ly, z)
+		if blocks[j] == _bedrock:
+			continue
+		blocks[j] = _water if ly < CAVE_LAKE_WATER else Blocks.AIR
+		# Its floor: now and then clay or gravel.
+		if ly == 0 or shape[i - 256] == 0:
+			var below := index(x, floor_y + ly - 1, z)
+			if blocks[below] == stone:
+				var pick := rng.randi_range(0, 5)
+				if pick == 0:
+					blocks[below] = clay
+				elif pick == 1:
+					blocks[below] = gravel
 
 
 ## Cactus in deserts like the classic game: 10 tries per column, 1-3 high,
