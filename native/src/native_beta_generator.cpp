@@ -54,6 +54,10 @@ constexpr int CAVE_LAKE_HIGH = 40;
 constexpr int CAVE_LAKE_HEIGHT = 10;
 constexpr int CAVE_LAKE_WATER = 3;
 constexpr int CAVE_LAKE_COVER = 8;
+// Glowstone ore (BetaGenerator.glowstone_ore: the same numbers).
+constexpr int GLOW_VEINS = 3;
+constexpr int GLOW_SIZE = 6;
+constexpr int GLOW_BELOW = 28;
 constexpr int LAVA_LEVEL = 10;
 constexpr int SEA = 64;
 constexpr int LEGACY_CELLS = 16;
@@ -178,6 +182,7 @@ void NativeBetaGenerator::setup(const Dictionary &config) {
 	sandstone = id("sandstone");
 	dirt = id("dirt");
 	clay = id("clay");
+	glowstone_ore_id = id("glowstone_ore");
 	cactus = id("cactus");
 	reeds = id("sugar_cane_block");
 	ice = id("ice");
@@ -263,6 +268,10 @@ void NativeBetaGenerator::set_ravines(bool value) {
 
 void NativeBetaGenerator::set_clay_and_lakes(bool value) {
 	clay_and_lakes = value;
+}
+
+void NativeBetaGenerator::set_glowstone_ore(bool value) {
+	glowstone_ore = value;
 }
 
 void NativeBetaGenerator::set_layout(int new_shift, bool new_deep, int height, bool new_tall) {
@@ -391,6 +400,10 @@ PackedInt32Array NativeBetaGenerator::generate_blocks(int cx, int cz) const {
 	if (clay_and_lakes) {
 		Pcg blobs(column_seed(cx, cz, 410));
 		place_clay_blobs(upper, upper_size, blobs, top);
+	}
+	if (glowstone_ore && glowstone_ore_id > 0) {
+		Pcg glow(column_seed(cx, cz, 440));
+		place_glowstone_ore(upper, upper_size, glow, top);
 	}
 	place_trees(upper, cx, cz, biomes, rng);
 	{
@@ -1526,6 +1539,16 @@ void NativeBetaGenerator::place_clay_blobs(int32_t *blocks, int size, Pcg &rng, 
 	}
 }
 
+// BetaGenerator._place_glowstone_ore.
+void NativeBetaGenerator::place_glowstone_ore(int32_t *blocks, int size, Pcg &rng, int top) const {
+	for (int vein = 0; vein < GLOW_VEINS; vein++) {
+		const double a = rng.randf() * 16.0;
+		const int64_t b = rng.randi_range(0, GLOW_BELOW - 1);
+		const double c = rng.randf() * 16.0;
+		place_vein(blocks, size, rng, glowstone_ore_id, GLOW_SIZE, float(a), float(b), float(c), top);
+	}
+}
+
 // BetaGenerator._place_cave_lake.
 void NativeBetaGenerator::place_cave_lake(int32_t *blocks, Pcg &rng) const {
 	if (rng.randi_range(0, CAVE_LAKE_CHANCE - 1) != 0)
@@ -1731,6 +1754,7 @@ void NativeBetaGenerator::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_swamp_bumps", "value"), &NativeBetaGenerator::set_swamp_bumps);
 	ClassDB::bind_method(D_METHOD("set_ravines", "value"), &NativeBetaGenerator::set_ravines);
 	ClassDB::bind_method(D_METHOD("set_clay_and_lakes", "value"), &NativeBetaGenerator::set_clay_and_lakes);
+	ClassDB::bind_method(D_METHOD("set_glowstone_ore", "value"), &NativeBetaGenerator::set_glowstone_ore);
 	ClassDB::bind_method(D_METHOD("generate_blocks", "cx", "cz"), &NativeBetaGenerator::generate_blocks);
 	ClassDB::bind_static_method("NativeBetaGenerator", D_METHOD("check_random", "seed", "count"),
 			&NativeBetaGenerator::check_random);

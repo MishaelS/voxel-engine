@@ -54,6 +54,8 @@ private:
 	bool swamp_bumps = false;
 	bool ravines = false;
 	bool clay_and_lakes = false;
+	bool glowstone_ore = false;
+	int32_t glowstone_ore_id = 0;
 	// Per block id.
 	std::vector<uint8_t> collides, liquid, opaque, grass_named, leaves;
 
@@ -81,6 +83,7 @@ private:
 	void place_clay_disks(int32_t *blocks, Pcg &rng) const;
 	void place_clay_blobs(int32_t *blocks, int size, Pcg &rng, int top) const;
 	void place_cave_lake(int32_t *blocks, Pcg &rng) const;
+	void place_glowstone_ore(int32_t *blocks, int size, Pcg &rng, int top) const;
 	void place_ores(int32_t *blocks, int size, Pcg &rng, int top, bool deep, bool upper_only) const;
 	void place_vein(int32_t *blocks, int size, Pcg &rng, int32_t id, int vein_size, float sx, float sy, float sz,
 			int top) const;
@@ -132,6 +135,7 @@ public:
 	void set_swamp_bumps(bool value);
 	void set_ravines(bool value);
 	void set_clay_and_lakes(bool value);
+	void set_glowstone_ore(bool value);
 	godot::PackedInt32Array generate_blocks(int cx, int cz) const;
 
 	// For checking: Godot's own generator against ours (seed, then a mix of

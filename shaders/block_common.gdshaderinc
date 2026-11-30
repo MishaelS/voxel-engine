@@ -3,8 +3,8 @@
 //   UV     - position inside the tile (0..1)
 //   UV2    - x: base tile layer + AO level (0..3) / 4, y: overlay layer (-1 = none,
 //            -2 = glowing: full bright whatever the light, like lava; -4 =
-//            glowing specks: its red pixels full bright, the rest lit as
-//            usual - lit redstone ore)
+//            glowing specks: its colorful pixels full bright, the gray
+//            ones lit as usual - lit redstone ore, glowstone ore)
 //   COLOR  - rgb: tint (linear, biome colors included), a: smooth sky light / 15
 //   CUSTOM0 - r: smooth block light / 15 (torches, lava: BlockLight)
 // Brightness is computed here like the classic game: the brighter of sky
@@ -95,8 +95,8 @@ vec4 block_albedo(vec2 uv, vec4 vertex_color) {
 	float light = entity_light >= 0.0 ? entity_light : light_brightness(vertex_color.a);
 	vec3 lit = rgb * block_ao * light;
 	if (tile_layers.y < -3.5 && tile_layers.y > -4.5) {
-		// Glowing specks: the red of the texture shines, the stone doesn't.
-		float specks = smoothstep(0.08, 0.25, base.r - max(base.g, base.b));
+		// Glowing specks: the colors of the texture shine, the gray stone doesn't.
+		float specks = smoothstep(0.08, 0.25, max(base.r, max(base.g, base.b)) - min(base.r, min(base.g, base.b)));
 		return vec4(mix(lit, rgb * 1.15, specks), base.a);
 	}
 	return vec4(lit, base.a);

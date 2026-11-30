@@ -334,6 +334,14 @@ static func _register_all() -> bool:
 		.set_hardness(2.0).set_tool("pickaxe", 0))
 	register(_top_slab(["plain_stone", 1, 1, 1]))
 	_register_wet() # (the new slabs get theirs too)
+	# Glowstone ore (tile 180: TexturePacks.GAME_TILES, the game's own
+	# picture): like redstone ore, its golden specks always shining (the -4
+	# overlay code), a light a level under glowstone's; glowstone dust out of
+	# it, an iron pickaxe or better (new worlds: BetaGenerator).
+	var glowstone_ore := BlockType.cube("glowstone_ore", 180).set_hardness(3.0).set_tool("pickaxe", 2) \
+		.set_light_emission(14).set_drops([{"item": "glowstone_dust", "min": 2, "max": 4}])
+	glowstone_ore.overlays = PackedInt32Array([-4, -4, -4, -4, -4, -4])
+	register(glowstone_ore)
 	return true
 
 

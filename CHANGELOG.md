@@ -15,6 +15,7 @@ Sections:
 
 ### Added
 
+- Glowstone ore in new worlds, deep down (small veins below the classic part's height 28): like redstone ore, its golden specks always shining and a light a level under glowstone's (14); glowstone dust out of it (2-4), an iron pickaxe or better. Its picture (terrain.png tile 180) is made from redstone ore's.
 - Creative inventory: the new window picture (gui/inventory_creative.png), and two tabs left of it switching between the catalog and the survival inventory (armor, the 2x2 crafting grid); the last one chosen opens next time.
 - Golden tools mine like with Silk Touch: the block itself comes out (stone, not cobblestone; the ore, not its coal; grass, glass, leaves, ice), failing now and then (the usual drops) - about 1 time in 20 with a new tool, up to 3 in 4 with one about to break. Not for blocks that never come out whole (beds, doors, double slabs, farmland, spawners, crops), and gold still can't mine what needs iron or diamond.
 - Dirt slabs (3 dirt in a row: 3 slabs; lower and upper; two make dirt). A lower dirt slab grows over with grass like dirt (grass slab, the green fringe on its sides) and dies back to a dirt slab like grass.
@@ -36,6 +37,7 @@ Sections:
 
 ### Changed
 
+- The game's extra tiles (spruce and birch planks, glowstone ore) are in terrain.png itself now; extra/terrain_extra.png is gone. A texture pack's terrain.png without them gets them from the game's terrain.png.
 - Eggs can't be eaten any more, only thrown (like Beta's).
 - Falling into water only a block deep (the bottom right under it) takes half the fall's damage; deeper water still none.
 - Meat and fish (raw, cooked, rotten) stack only 16 high.

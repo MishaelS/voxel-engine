@@ -352,10 +352,10 @@ static func icon(pack: String) -> Texture2D:
 # --- Textures the game uses ---------------------------------------------------------------
 
 ## Tiles of terrain.png the game has blocks for and Beta 1.7.3 had not
-## (spruce and birch planks): where a terrain.png has nothing there (empty,
-## or the "missing" checkers), the game's own from extra/terrain_extra.png.
-const GAME_TILES: Array[int] = [198, 214]
-const TERRAIN_EXTRA := "res://assets/textures/extra/terrain_extra.png"
+## (spruce and birch planks, glowstone ore): where a pack's terrain.png has
+## nothing there (empty, or the "missing" checkers), the game's own
+## terrain.png's.
+const GAME_TILES: Array[int] = [198, 214, 180] # (180: glowstone ore)
 ## The New Year chests' tiles (Blocks._chest).
 const HOLIDAY_TILES: Array[int] = [137, 138, 139, 153, 154, 155, 169, 170, 171]
 
@@ -380,8 +380,8 @@ static func load_texture(path: String) -> Texture2D:
 	return _cache[file]
 
 
-## terrain.png (the pack's or the game's) with GAME_TILES filled in where
-## it has nothing.
+## terrain.png (the pack's or the game's) with GAME_TILES and the New Year
+## chests (HOLIDAY_TILES) filled in from the game's own where it has nothing.
 static func _terrain_with_game_tiles() -> Image:
 	var image := pack_image("terrain.png")
 	if image == null:
@@ -391,21 +391,9 @@ static func _terrain_with_game_tiles() -> Image:
 		image.convert(Image.FORMAT_RGBA8)
 	else:
 		image = image.duplicate()
-	var extra := (load(TERRAIN_EXTRA) as Texture2D).get_image()
-	if extra.is_compressed():
-		extra.decompress()
-	extra.convert(Image.FORMAT_RGBA8)
 	var size := image.get_width() / 16
-	if extra.get_width() != image.get_width():
-		extra.resize(image.get_width(), image.get_height(), Image.INTERPOLATE_NEAREST)
-	for tile in GAME_TILES:
-		var rect := Rect2i((tile % 16) * size, (tile / 16) * size, size, size)
-		if _is_missing(image.get_region(rect)):
-			image.blit_rect(extra, rect, rect.position)
-	# The New Year chests (Holidays) from the game's own terrain.png where a
-	# pack has none.
 	var own: Image = null
-	for tile in HOLIDAY_TILES:
+	for tile in GAME_TILES + HOLIDAY_TILES:
 		var rect := Rect2i((tile % 16) * size, (tile / 16) * size, size, size)
 		if _is_missing(image.get_region(rect)):
 			if own == null:

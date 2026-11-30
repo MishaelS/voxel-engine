@@ -60,9 +60,9 @@ var tall_terrain := false
 ## winter biomes only far to the north and south, and rare, 4 - and a
 ## swamp's ground uneven: little humps of grass and small puddles (new
 ## worlds), 5 - and now and then a ravine, 6 - and clay disks under
-## water, clay blobs in the stone and big lakes in caverns deep down (new
-## worlds).
-const BIOMES_NOW := 6
+## water, clay blobs in the stone and big lakes in caverns deep down, 7 -
+## and glowstone ore deep down (new worlds).
+const BIOMES_NOW := 7
 var biomes := 1
 ## Chosen when the world was made (Create New World > World Settings):
 ## the biome the player starts in ("": wherever the spawn falls), game rules

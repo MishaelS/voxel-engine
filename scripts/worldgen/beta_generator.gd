@@ -117,6 +117,12 @@ var ravines := false
 ## (_place_clay_disks), clay blobs in the stone (_place_clay_blobs) and
 ## lakes in caverns deep down (_place_cave_lake).
 var clay_and_lakes := false
+## Glowstone ore (WorldSave.biomes 7): GLOW_VEINS small veins a column
+## below GLOW_BELOW (the classic part's height), in the stone.
+var glowstone_ore := false
+const GLOW_VEINS := 3
+const GLOW_SIZE := 6
+const GLOW_BELOW := 28
 const CLAY_DISK_TRIES := 2
 const CLAY_DISK_CHANCE := 3 # 1 try in this many makes one
 const CLAY_BLOBS := 2
@@ -294,6 +300,7 @@ func set_layout(layout: Dictionary) -> void:
 	swamp_bumps = int(layout.get("biomes", 1)) >= 4
 	ravines = int(layout.get("biomes", 1)) >= 5
 	clay_and_lakes = int(layout.get("biomes", 1)) >= 6
+	glowstone_ore = int(layout.get("biomes", 1)) >= 7
 	for b in BIOME_NAMES.size():
 		var biome_name_key := BIOME_NAMES[b]
 		_biome_trees[b] = NEW_TREES[biome_name_key] if new_biomes and NEW_TREES.has(biome_name_key) else BIOMES[biome_name_key].trees
@@ -302,7 +309,8 @@ func set_layout(layout: Dictionary) -> void:
 		if _native.has_method("set_new_biomes") and (_native.has_method("set_far_winter") or not far_winter) \
 				and (_native.has_method("set_swamp_bumps") or not swamp_bumps) \
 				and (_native.has_method("set_ravines") or not ravines) \
-				and (_native.has_method("set_clay_and_lakes") or not clay_and_lakes):
+				and (_native.has_method("set_clay_and_lakes") or not clay_and_lakes) \
+				and (_native.has_method("set_glowstone_ore") or not glowstone_ore):
 			_native.call("set_new_biomes", new_biomes)
 			if _native.has_method("set_far_winter"):
 				_native.call("set_far_winter", far_winter)
@@ -312,6 +320,8 @@ func set_layout(layout: Dictionary) -> void:
 				_native.call("set_ravines", ravines)
 			if _native.has_method("set_clay_and_lakes"):
 				_native.call("set_clay_and_lakes", clay_and_lakes)
+			if _native.has_method("set_glowstone_ore"):
+				_native.call("set_glowstone_ore", glowstone_ore)
 		elif new_biomes:
 			_native = null # (an older native library: the script makes the new biomes)
 
@@ -675,6 +685,8 @@ func _generate_upper(blocks: PackedInt32Array, cx: int, cz: int) -> void:
 	_place_ores(blocks, rng, top, ORES, [] as Array if not tall else UPPER_ORES)
 	if clay_and_lakes:
 		_place_clay_blobs(blocks, column_rng(cx, cz, 410), top)
+	if glowstone_ore:
+		_place_glowstone_ore(blocks, column_rng(cx, cz, 440), top)
 	_place_trees(blocks, cx, cz, biomes, rng)
 	_place_plants(blocks, biomes, column_rng(cx, cz, 300))
 	_place_clay(blocks, column_rng(cx, cz, 400))
@@ -1398,6 +1410,15 @@ func _place_clay_blobs(blocks: PackedInt32Array, rng: RandomNumberGenerator, top
 	for vein in CLAY_BLOBS:
 		var start := Vector3(rng.randf() * 16.0, rng.randi_range(0, SEA - 1), rng.randf() * 16.0)
 		_place_vein(blocks, rng, clay, stone, CLAY_BLOB_SIZE, start, top)
+
+
+## Glowstone ore: small veins deep down (NativeBetaGenerator.place_glowstone_ore).
+func _place_glowstone_ore(blocks: PackedInt32Array, rng: RandomNumberGenerator, top: int) -> void:
+	var ore: int = Blocks.id_of("glowstone_ore")
+	var stone: int = _id["stone"]
+	for vein in GLOW_VEINS:
+		var start := Vector3(rng.randf() * 16.0, rng.randi_range(0, GLOW_BELOW - 1), rng.randf() * 16.0)
+		_place_vein(blocks, rng, ore, stone, GLOW_SIZE, start, top)
 
 
 ## A lake in a cavern deep down: blobs of room in the stone (CAVE_LAKE_HEIGHT
