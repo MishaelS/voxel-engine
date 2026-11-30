@@ -1814,7 +1814,7 @@ func hurt_by(attacker: Node3D) -> void:
 	_flee_from = attacker.global_position
 	# Beta: a creeper killed by a skeleton's arrow drops a music disc.
 	if mob_type == "creeper" and is_dead() and death_ticks == 0 and attacker is Mob and (attacker as Mob).mob_type == "skeleton":
-		var disc := "music_disc_13" if randi_range(0, 1) == 0 else "music_disc_cat"
+		var disc: String = ["music_disc_13", "music_disc_cat", "music_disc_sunset"][randi_range(0, 2)]
 		world.items.spawn(Items.id_of(disc), 1, center(), Vector3(randf_range(-0.1, 0.1), 0.2, randf_range(-0.1, 0.1)))
 	if _is_player(attacker) and not (mob_type == "wolf" and tamed):
 		guard_owner_against(self)

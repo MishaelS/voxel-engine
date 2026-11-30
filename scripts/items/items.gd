@@ -138,6 +138,9 @@ static func _register_all() -> bool:
 	# What zombies drop (items.png 107), Beta 1.8's: eaten in need, it heals
 	# a heart and may poison (Player.eat).
 	register(ItemType.make("rotten_flesh", 107).set_food(4, 0.1, 2).stack(MEAT_STACK))
+	# A third music disc (items.png 242; its track assets/records/sunset.mp3;
+	# appended: item ids stay).
+	register(ItemType.make("music_disc_sunset", 242).stack(1))
 	return true
 
 

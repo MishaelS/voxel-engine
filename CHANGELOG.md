@@ -15,6 +15,7 @@ Sections:
 
 ### Added
 
+- New music: the two discs play new tracks ("Bouncy Bleeps" and "Bouncy Bleeps 2"), and a third disc ("Sunset Felt", items.png 242) is found in dungeon chests and dropped by creepers killed by skeletons like the others. The tracks are made a little rougher, a touch of 8-bit (a light bit crusher, 22 kHz, mono).
 - Glowstone ore in new worlds, deep down (small veins below the classic part's height 28): like redstone ore, its golden specks always shining and a light a level under glowstone's (14); glowstone dust out of it (2-4), an iron pickaxe or better. Its picture (terrain.png tile 180) is made from redstone ore's.
 - Creative inventory: the new window picture (gui/inventory_creative.png), and two tabs left of it switching between the catalog and the survival inventory (armor, the 2x2 crafting grid); the last one chosen opens next time.
 - Golden tools mine like with Silk Touch: the block itself comes out (stone, not cobblestone; the ore, not its coal; grass, glass, leaves, ice), failing now and then (the usual drops) - about 1 time in 20 with a new tool, up to 3 in 4 with one about to break. Not for blocks that never come out whole (beds, doors, double slabs, farmland, spawners, crops), and gold still can't mine what needs iron or diamond.

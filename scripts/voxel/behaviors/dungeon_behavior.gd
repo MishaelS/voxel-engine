@@ -115,7 +115,7 @@ static func _loot(rng: RandomNumberGenerator) -> Array:
 			return ["redstone", rng.randi_range(1, 4)] if rng.randi_range(0, 1) == 0 else []
 		9:
 			if rng.randi_range(0, 9) == 0:
-				return ["music_disc_13" if rng.randi_range(0, 1) == 0 else "music_disc_cat", 1]
+				return [["music_disc_13", "music_disc_cat", "music_disc_sunset"][rng.randi_range(0, 2)], 1]
 			return []
 	return ["cocoa_beans", 1]
 
