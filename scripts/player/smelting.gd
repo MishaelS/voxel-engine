@@ -12,6 +12,7 @@ const RECIPES := {
 	"raw_iron": "iron_ingot", "raw_gold": "gold_ingot",
 	"coal_ore": "coal", "redstone_ore": "redstone", "lapis_ore": "lapis_lazuli",
 	"clay_ball": "brick", "cactus": "cactus_green", "wet_sponge": "sponge",
+	"plain_stone_slab": "stone_slab", # (the slab of smooth stone: Beta's)
 	"porkchop": "cooked_porkchop", "raw_fish": "cooked_fish", "raw_beef": "cooked_beef", "raw_chicken": "cooked_chicken",
 }
 

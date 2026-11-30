@@ -1,8 +1,10 @@
 class_name RedstoneOre
 extends RefCounted
-## Redstone ore like the classic game: touching it (walking on it, hitting
-## or right-clicking it) makes it glow (light 9) and sparkle with red dust;
-## a random tick later it goes dark again.
+## Redstone ore like the classic game: touching it (walking on it, hitting,
+## mining or right-clicking it) makes it glow - its red specks shine in the
+## dark, a weak light (7) round it - and sparkle with red dust, and gives
+## the redstone wire next to it a weak signal (Redstone.ORE_POWER); a random
+## tick later it goes dark again.
 
 
 static func touch(world: VoxelWorld, pos: Vector3i) -> void:

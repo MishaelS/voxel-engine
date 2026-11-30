@@ -68,10 +68,11 @@ static func _build_recipes() -> Array:
 		{"pattern": ["X  ", "XX ", "XXX"], "keys": {"X": "oak_planks"}, "result": "oak_stairs", "count": 4},
 		{"pattern": ["X  ", "XX ", "XXX"], "keys": {"X": "birch_planks"}, "result": "birch_stairs", "count": 4},
 		{"pattern": ["X  ", "XX ", "XXX"], "keys": {"X": "spruce_planks"}, "result": "spruce_stairs", "count": 4},
-		{"pattern": ["XXX"], "keys": {"X": "stone"}, "result": "stone_slab", "count": 3},
+		{"pattern": ["XXX"], "keys": {"X": "stone"}, "result": "plain_stone_slab", "count": 3},
 		{"pattern": ["XXX"], "keys": {"X": "sandstone"}, "result": "sandstone_slab", "count": 3},
 		{"pattern": ["XXX"], "keys": {"X": PLANKS}, "result": "wooden_slab", "count": 3},
 		{"pattern": ["XXX"], "keys": {"X": "cobblestone"}, "result": "cobblestone_slab", "count": 3},
+		{"pattern": ["XXX"], "keys": {"X": "dirt"}, "result": "dirt_slab", "count": 3},
 		{"pattern": ["SSS", "SSS"], "keys": {"S": "stick"}, "result": "fence", "count": 2},
 		# Ours: the fence gate (sticks either side of planks, two rows).
 		{"pattern": ["SPS", "SPS"], "keys": {"S": "stick", "P": PLANKS}, "result": "fence_gate", "count": 1},

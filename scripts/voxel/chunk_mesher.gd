@@ -777,6 +777,9 @@ static func _build_layer(padded: PackedInt32Array, light: PackedByteArray, cells
 						# Flowing liquid's lowered sides: the texture is cut off at
 						# the surface, not squeezed (like the game's).
 						uv.y = 1.0 - (vertices[start + c].y - origin.y)
+					elif uv_modes[index] & 8 and top < 1.0:
+						if c >= 2:
+							uv.y = top # (uv mode bit 8: the top of the side texture - a grass slab's fringe)
 					elif c < 2 and top < 1.0:
 						uv.y = 1.0 - top
 					elif c >= 2 and raise > 0.0:

@@ -485,9 +485,15 @@ void build_layer(const Tables &t, const Input &in, const std::vector<int> &cells
 				if (mode & 4)
 					uv.x = 1.0f - uv.x;
 				if (face >= 2) {
+					// (uv mode bit 8: a low block shows the top of its side
+					// texture - a grass slab's fringe - not the bottom)
+					const bool upper = (t.uv_mode[index] & 8) != 0;
 					if (c < 2 && sloped)
 						uv.y = float(1.0 - double(s.vertices[start + c].y - origin.y));
-					else if (c < 2 && top < 1.0)
+					else if (upper && top < 1.0) {
+						if (c >= 2)
+							uv.y = float(top);
+					} else if (c < 2 && top < 1.0)
 						uv.y = float(1.0 - top);
 				}
 				s.uvs.push_back(uv);

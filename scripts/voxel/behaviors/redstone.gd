@@ -26,6 +26,11 @@ const DIRS: Array[Vector3i] = [Vector3i.DOWN, Vector3i.UP, Vector3i(0, 0, -1), V
 const HORIZONTAL: Array[Vector3i] = [Vector3i(0, 0, 1), Vector3i(-1, 0, 0), Vector3i(0, 0, -1), Vector3i(1, 0, 0)]
 const SHAPES := 81 ## 3 states (none, side, up) for each of the 4 sides
 
+## Lit redstone ore (touched: walked on, hit, mined) gives the wire next to
+## it (beside, above or under it) a weak signal: this level.
+const ORE_POWER := 3
+static var _lit_ore := -1
+
 ## While wire works out its own level it ignores power from other wire.
 static var wires_provide_power := true
 static var _queue: Array[Vector3i] = []
@@ -207,6 +212,11 @@ static func _recalculate(world: VoxelWorld, pos: Vector3i) -> void:
 					best = maxi(best, wire_power(world.get_block(side + Vector3i.UP)))
 			else:
 				best = maxi(best, wire_power(world.get_block(side + Vector3i.DOWN)))
+		if _lit_ore < 0:
+			_lit_ore = Blocks.id_of("lit_redstone_ore")
+		for d in DIRS:
+			if world.get_block(pos + d) == _lit_ore:
+				best = maxi(best, ORE_POWER + 1) # (lit ore: a weak signal)
 		power = maxi(best - 1, 0)
 	var wanted := wire_id(power, wire_shape(world, pos))
 	if wanted == id:

@@ -310,6 +310,30 @@ static func _register_all() -> bool:
 		.set_display_tick(Callable(SpongeBehavior, "display_tick")))
 	_set_flammability()
 	_register_wet()
+	# Dirt slabs, a lower one growing over with grass (appended after the
+	# blocks with water in them: saved ids stay; GrassBehavior).
+	register(BlockType.column("dirt_slab", 2, 2, 2).set_height(0.5).set_random_rotation().set_hardness(0.5) \
+		.set_tool("shovel").set_random_tick(Callable(GrassBehavior, "dirt_slab_tick")))
+	var dirt_top := _top_slab(["dirt", 2, 2, 2])
+	dirt_top.set_hardness(0.5).set_tool("shovel")
+	register(dirt_top)
+	var grass_slab := types[id_of("grass_plains")].duplicate_type("grass_slab")
+	grass_slab.set_height(0.5).set_drop("dirt_slab")
+	grass_slab.item = "dirt_slab"
+	grass_slab.in_catalog = false
+	grass_slab.random_tick = Callable(GrassBehavior, "slab_random_tick")
+	# Its sides show the top half of the grass side (the green fringe), not
+	# the bottom half as other slabs do (ChunkMesher: uv mode bit 8).
+	for face in [BlockModel.NORTH, BlockModel.SOUTH, BlockModel.EAST, BlockModel.WEST]:
+		grass_slab.uv_modes[face] = grass_slab.uv_modes[face] | 8
+	register(grass_slab)
+	# Stone slabs with the stone's own texture (3 stone: 3 of them, like the
+	# modern game); Beta's slab of smooth stone ("stone_slab") is made of
+	# them in a furnace now (Smelting). Two make stone.
+	register(BlockType.column("plain_stone_slab", 1, 1, 1).set_height(0.5).set_random_rotation(BlockType.Rotation.MIRROR) \
+		.set_hardness(2.0).set_tool("pickaxe", 0))
+	register(_top_slab(["plain_stone", 1, 1, 1]))
+	_register_wet() # (the new slabs get theirs too)
 	return true
 
 
@@ -330,7 +354,7 @@ static func _register_wet() -> void:
 	var water := id_of("water")
 	for dry in types.size():
 		var block := types[dry]
-		if block.dry_id >= 0 or not can_hold_water(family_of(dry)):
+		if block.dry_id >= 0 or wet_table[dry] >= 0 or not can_hold_water(family_of(dry)):
 			continue
 		var wet := block.duplicate_type(block.name + "_wet")
 		wet.family = family_of(dry)
@@ -447,10 +471,14 @@ static func _register_redstone() -> void:
 		register(_oriented("dispenser", facing, 62, 62, 46, 45).set_hardness(3.5).set_tool("pickaxe", 0)
 			.set_on_update(Callable(DispenserBehavior, "on_update"))
 			.set_scheduled_tick(Callable(DispenserBehavior, "scheduled_tick")))
+	# Lit redstone ore: its red specks shine in the dark (the -4 overlay code:
+	# block_common's glowing specks), the stone around them stays dark; a
+	# weak light round it.
 	var lit_ore := BlockType.cube("lit_redstone_ore", 51).set_hardness(3.0).set_tool("pickaxe", 2) \
-		.set_drops([{"item": "redstone", "min": 4, "max": 5}]).set_light_emission(9) \
+		.set_drops([{"item": "redstone", "min": 4, "max": 5}]).set_light_emission(7) \
 		.set_random_tick(Callable(RedstoneOre, "random_tick")).set_display_tick(Callable(RedstoneOre, "display_tick")) \
 		.hidden_from_catalog()
+	lit_ore.overlays = PackedInt32Array([-4, -4, -4, -4, -4, -4])
 	lit_ore.item = "redstone_ore"
 	register(lit_ore)
 	# Doors, trapdoors, TNT and note blocks react to power too.

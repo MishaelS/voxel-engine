@@ -3,8 +3,10 @@ extends RefCounted
 ## Farming like the classic game:
 ## - a hoe turns grass or dirt (with air above) into farmland; tilling grass
 ##   sometimes gives seeds;
-## - farmland is wet with water within 4 blocks (same level or one up), and
-##   dry farmland with nothing planted turns back into dirt; landing on it
+## - farmland is wet with water within 4 blocks (same level or one up), or
+##   when rain falls on it (like Beta's); out of the rain it dries again
+##   little by little (1 random tick in DRY_CHANCE), and dry farmland with
+##   nothing planted turns back into dirt; landing on it
 ##   from a fall tramples it back into dirt; a block on it does too;
 ## - seeds grow into wheat on farmland: 8 stages, a random tick in 3 moves
 ##   it on when wet (in 6 when dry), in enough light (9+);
@@ -13,6 +15,7 @@ extends RefCounted
 ## - a cake on the floor is eaten a slice at a time (6 slices).
 
 const WATER_RANGE := 4
+const DRY_CHANCE := 3
 const GROW_LIGHT := 9
 
 
@@ -38,12 +41,17 @@ static func random_tick(world: VoxelWorld, pos: Vector3i) -> void:
 	var id := world.get_block(pos)
 	match Blocks.family_of(id):
 		"farmland":
-			var wet := _has_water(world, pos)
+			# (rain on the crop growing on it counts: it runs down to the soil)
+			var sky := pos + Vector3i.UP
+			if Blocks.family_of(world.get_block(sky)) == "wheat_crop":
+				sky += Vector3i.UP
+			var wet := _has_water(world, pos) or WeatherEffects.rains_at(world, sky)
 			if wet:
 				if id != Blocks.id_of("farmland_wet"):
 					world.set_block(pos, Blocks.id_of("farmland_wet"))
 			elif id == Blocks.id_of("farmland_wet"):
-				world.set_block(pos, Blocks.id_of("farmland"))
+				if world.rng.randi_range(1, DRY_CHANCE) == 1: # (dries little by little after rain)
+					world.set_block(pos, Blocks.id_of("farmland"))
 			elif Blocks.family_of(world.get_block(pos + Vector3i.UP)) != "wheat_crop":
 				world.set_block(pos, Blocks.id_of("dirt"))
 		"wheat_crop":

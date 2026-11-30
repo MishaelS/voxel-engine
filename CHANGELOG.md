@@ -15,6 +15,18 @@ Sections:
 
 ### Added
 
+- Golden tools mine like with Silk Touch: the block itself comes out (stone, not cobblestone; the ore, not its coal; grass, glass, leaves, ice), failing now and then (the usual drops) - about 1 time in 20 with a new tool, up to 3 in 4 with one about to break. Not for blocks that never come out whole (beds, doors, double slabs, farmland, spawners, crops), and gold still can't mine what needs iron or diamond.
+- Dirt slabs (3 dirt in a row: 3 slabs; lower and upper; two make dirt). A lower dirt slab grows over with grass like dirt (grass slab, the green fringe on its sides) and dies back to a dirt slab like grass.
+- Stone slabs with the stone's own texture: 3 stone in a row make 3 of them (like the modern game), two make stone. Beta's slab of smooth stone (now "Smooth Stone Slab") is made by smelting them.
+- Lit redstone ore (walked on, hit, mined) gives the redstone wire next to it a weak signal (level 3), and its red specks shine in the dark while the stone around stays dark; its light is weaker (7).
+- Farmland gets wet in the rain (rain on the crop on it counts) and dries again little by little afterwards.
+
+### Fixed
+
+- Grass under a block with water in it turns into dirt like grass under water.
+
+### Added
+
 - Creative: flying about three times faster while Ctrl is held ("Fly Faster", rebindable in Controls).
 
 ### Fixed

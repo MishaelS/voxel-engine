@@ -423,7 +423,14 @@ func _continue_breaking(pos: Vector3i, ticks: float) -> void:
 		if Blocks.get_type(id).name == "tnt":
 			PrimedTnt.light(world, pos) # Beta: hitting TNT lights it
 		else:
-			world.destroy_block(pos, not sheared, can_harvest)
+			var silk := _silk_item(tool, id) if can_harvest and not sheared else -1
+			if silk >= 0:
+				# A golden tool: the block itself (silk touch), its own drops not.
+				world.destroy_block(pos, false, can_harvest)
+				if GameRules.flag(world, "doTileDrops"):
+					world.items.drop_from_block(pos, silk, 1)
+			else:
+				world.destroy_block(pos, not sheared, can_harvest)
 			Stats.add("mine." + Blocks.get_type(id).name)
 		if sheared:
 			world.items.drop_from_block(pos, Blocks.id_of(Blocks.get_type(id).name), 1)
@@ -436,6 +443,43 @@ func _continue_breaking(pos: Vector3i, ticks: float) -> void:
 	_cracks.mesh = _crack_mesh_for(world.get_block(pos))
 	_cracks.global_position = Vector3(pos)
 	_crack_material.set_shader_parameter("stage", CRACK_TILE + mini(int(break_progress * 10.0), 9))
+
+
+## Golden tools mine like with the modern game's Silk Touch: the block
+## itself comes out (stone, not cobblestone; the ore, not its coal or
+## diamond; grass, glass, leaves, ice) instead of what it drops - and now and
+## then they fail, the more the more worn they are (SILK_FAIL_NEW for a new
+## one up to SILK_FAIL_WORN for one about to break). Not for blocks that
+## drop themselves anyway, nor for ones that never come out whole (beds,
+## doors, double slabs, farmland, spawners, crops...); not in a network
+## game's client (the host works out what drops).
+const SILK_FAIL_NEW := 0.05
+const SILK_FAIL_WORN := 0.75
+const SILK_NEVER: Array[String] = ["bed_", "farmland", "double_", "mob_spawner", "piston_head", "fire", "redstone_wire",
+	"wheat_crop", "cake", "dungeon_chest", "portal"]
+
+
+## The item a golden `tool` gets out of block `id` whole, or -1 (no silk
+## touch: not golden, nothing to gain, it failed this time).
+func _silk_item(tool: int, id: int) -> int:
+	var item_type := Items.get_type(tool)
+	if item_type == null or item_type.tool == "" or not item_type.name.begins_with("golden_") or world.remote:
+		return -1
+	var block := Blocks.get_type(id)
+	if block.drop == "" and block.drops.is_empty():
+		return -1 # (drops itself anyway)
+	var family := Blocks.family_of(id)
+	for never: String in SILK_NEVER:
+		if family.begins_with(never) or family.contains("_door_"):
+			return -1
+	var whole := Blocks.item_of(Blocks.dry_of(id))
+	if whole < Items.FIRST_ITEM and not Blocks.get_type(whole).in_catalog:
+		return -1 # (no such item to have)
+	var durability := Items.durability(tool)
+	var worn := clampf(float(player.inventory.damage_at(player.selected_slot)) / maxf(durability, 1.0), 0.0, 1.0)
+	if randf() < lerpf(SILK_FAIL_NEW, SILK_FAIL_WORN, worn):
+		return -1 # (it failed: the usual drops)
+	return whole
 
 
 func _stop_breaking() -> void:
@@ -789,7 +833,10 @@ func _merge_slab(id: int) -> bool:
 		pos = target.pos + normal
 		if normal == Vector3i.ZERO or not world.get_block(pos) in halves or player.intersects_block(pos):
 			return false
-	world.set_block(pos, Blocks.id_of("double_" + family))
+	# Two dirt slabs make plain dirt, two stone slabs stone; the others their
+	# double slab.
+	var whole: String = {"dirt_slab": "dirt", "plain_stone_slab": "stone"}.get(family, "double_" + family)
+	world.set_block(pos, Blocks.id_of(whole))
 	Sounds.play_block("place", id, Vector3(pos) + Vector3(0.5, 0.5, 0.5))
 	player.swing()
 	if not player.is_creative():
