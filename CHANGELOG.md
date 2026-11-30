@@ -13,6 +13,8 @@ Sections:
 
 ## [Unreleased]
 
+## [0.1.7-beta] - 2026-11-30
+
 ### Added
 
 - New music: the two discs play new tracks ("Bouncy Bleeps" and "Bouncy Bleeps 2"), and a third disc ("Sunset Felt", items.png 242) is found in dungeon chests and dropped by creepers killed by skeletons like the others. The tracks are made a little rougher, a touch of 8-bit (a light bit crusher, 22 kHz, mono).
@@ -985,7 +987,8 @@ Sections:
 - Input actions in project settings: `move_*`, `sprint`.
 - README describing running, controls, and structure.
 
-[Unreleased]: https://github.com/MishaelS/voxel-engine/compare/v0.1.6-beta...HEAD
+[Unreleased]: https://github.com/MishaelS/voxel-engine/compare/v0.1.7-beta...HEAD
+[0.1.7-beta]: https://github.com/MishaelS/voxel-engine/compare/v0.1.6-beta...v0.1.7-beta
 [0.1.6-beta]: https://github.com/MishaelS/voxel-engine/compare/v0.1.5-beta...v0.1.6-beta
 [0.1.5-beta]: https://github.com/MishaelS/voxel-engine/compare/v0.1.4-beta...v0.1.5-beta
 [0.1.4-beta]: https://github.com/MishaelS/voxel-engine/compare/v0.1.3-beta...v0.1.4-beta
