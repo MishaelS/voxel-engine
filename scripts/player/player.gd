@@ -116,6 +116,9 @@ var map_view: MapView
 var velocity := Vector3.ZERO
 var on_ground := false
 var flying := false
+## Creative flying faster while Ctrl ("sprint") is held: FAST_FLYING times.
+const FAST_FLYING := 3.0
+var fast_flying := false
 ## Health in half hearts (20 = 10 hearts), like the classic game. Only
 ## survival takes damage (falling, the void).
 var health := MAX_HEALTH
@@ -157,6 +160,10 @@ var eating := -1.0
 var _bed := Vector3i.ZERO
 var _fire: TextureRect
 var _pumpkin_view: TextureRect
+## The block the view is stuck in (survival), its picture over the whole
+## view, darkened, like the classic game (no seeing through walls).
+var _in_wall_view: TextureRect
+var _in_wall_block := -1
 
 # Physics state in 64-bit floats (Vector3 is 32-bit: not precise enough for
 # collision far from the origin). Feet, center of the box.
@@ -240,6 +247,15 @@ func _ready() -> void:
 	_pumpkin_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pumpkin_view.visible = false
 	view_layer.add_child(_pumpkin_view)
+	_in_wall_view = TextureRect.new()
+	_in_wall_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_in_wall_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_in_wall_view.stretch_mode = TextureRect.STRETCH_SCALE
+	_in_wall_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_in_wall_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_in_wall_view.modulate = Color(0.1, 0.1, 0.1)
+	_in_wall_view.visible = false
+	view_layer.add_child(_in_wall_view)
 	var save := WorldSave.current
 	if save:
 		game_mode = save.game_mode as GameMode
@@ -345,15 +361,65 @@ func throw_items(id: int, count: int, damage: int = 0) -> void:
 		world.items.throw_from(eye_position(), look_direction(), id, count, damage)
 
 
-## Where to respawn: next to the bed if it is still there, else the world spawn.
+## Where to respawn: at the bed if it is still there and there is room -
+## on it, or beside it within BED_ROOM blocks (the nearest spot on solid
+## ground with room for the player); else (the bed gone, or walled in) the
+## world spawn, with the classic game's message.
+const BED_ROOM := 2
+
+
 func spawn_position() -> Vector3:
 	if world and spawn_point != Vector3.INF:
 		var bed := Vector3i(spawn_point.floor())
-		if Blocks.family_of(world.get_block(bed)).begins_with("bed_"):
-			return Vector3(bed) + Vector3(0.5, Blocks.height_table[world.get_block(bed)], 0.5)
+		var id := world.get_block(bed)
+		if Blocks.family_of(id).begins_with("bed_"):
+			var spot: Variant = _room_at_bed(bed, id)
+			if spot != null:
+				return spot
 		spawn_point = Vector3.INF
 		message.emit(Lang.t("Your home bed was missing or obstructed"))
 	return world.find_spawn() if world else Vector3.ZERO
+
+
+## A place to stand at the bed (its feet), or null: on the bed if its two
+## cells above are free, else the nearest free spot around its two halves.
+func _room_at_bed(bed: Vector3i, id: int) -> Variant:
+	var direction := Blocks.FACING_DIRECTIONS[Blocks.facing_table[id]]
+	var other := bed + (direction if Blocks.family_of(id) == "bed_foot" else -direction)
+	var halves: Array[Vector3i] = [bed]
+	if Blocks.family_of(world.get_block(other)).begins_with("bed_"):
+		halves.append(other)
+	for half in halves:
+		if _room_free(half + Vector3i.UP) and _room_free(half + Vector3i(0, 2, 0)):
+			return Vector3(half) + Vector3(0.5, Blocks.height_table[world.get_block(half)], 0.5)
+	var best: Variant = null
+	var best_distance := INF
+	for half in halves:
+		for dy in range(-1, 2):
+			for dz in range(-BED_ROOM, BED_ROOM + 1):
+				for dx in range(-BED_ROOM, BED_ROOM + 1):
+					var feet := half + Vector3i(dx, dy, dz)
+					if feet in halves:
+						continue
+					var below := world.get_block(feet + Vector3i.DOWN)
+					var top := Blocks.top_at(below, 0.5, 0.5)
+					if top <= 0.0 or top > 1.0 or Blocks.liquid_table[below] == 1 or Blocks.family_of(below).begins_with("bed_") \
+							or not _room_free(feet) or not _room_free(feet + Vector3i.UP):
+						continue # (on solid ground, not a fence; room for the body)
+					var distance := Vector3(dx, dy * 2, dz).length()
+					if distance < best_distance:
+						best_distance = distance
+						best = Vector3(feet) + Vector3(0.5, top - 1.0, 0.5)
+	return best
+
+
+## Room for the player in a cell: nothing solid, no liquid, nothing that hurts.
+func _room_free(cell: Vector3i) -> bool:
+	var id := world.get_block(cell)
+	if id == Blocks.AIR:
+		return true
+	var family := Blocks.family_of(id)
+	return Blocks.collides_table[id] == 0 and Blocks.liquid_table[id] == 0 and family != "fire" and family != "cactus"
 
 
 ## The bed slept in (its head half).
@@ -522,6 +588,7 @@ func _process(delta: float) -> void:
 		_update_acoustics()
 	_pumpkin_view.visible = not third_person and not dead and armor.count_at(0) > 0 \
 		and Items.is_block(armor.id_at(0)) and Items.armor_slot_of(armor.id_at(0)) == 0
+	_show_in_wall()
 	_fire.visible = fire_ticks > 0 and not dead
 	if _fire.visible:
 		_fire.modulate.a = 0.75 + 0.25 * sin(Time.get_ticks_msec() / 60.0)
@@ -655,6 +722,9 @@ func _tick() -> void:
 		strafe = Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
 		jumping = Input.is_action_pressed("jump")
 		sneak_key = Input.is_action_pressed("sneak")
+		fast_flying = flying and is_creative() and Input.is_action_pressed("sprint")
+	else:
+		fast_flying = false
 	sneaking = sneak_key and not flying
 	if sneaking:
 		forward *= SNEAK_FACTOR
@@ -670,10 +740,11 @@ func _tick() -> void:
 	_burn()
 
 	if flying:
+		var vertical_push := FLY_VERTICAL * (FAST_FLYING if fast_flying else 1.0)
 		if sneak_key:
-			velocity.y -= FLY_VERTICAL
+			velocity.y -= vertical_push
 		if jumping:
-			velocity.y += FLY_VERTICAL
+			velocity.y += vertical_push
 
 	var start_x := _x
 	var start_z := _z
@@ -698,7 +769,7 @@ func _tick() -> void:
 			friction = _ground_slipperiness() * 0.91
 		var acceleration := AIR_ACCELERATION
 		if flying:
-			acceleration = FLY_ACCELERATION
+			acceleration = FLY_ACCELERATION * (FAST_FLYING if fast_flying else 1.0)
 		elif on_ground:
 			acceleration = WALK_ACCELERATION * 0.16277136 / (friction * friction * friction)
 		_move_relative(strafe, forward, acceleration)
@@ -754,7 +825,7 @@ func _tick() -> void:
 	if bow_pull >= 0.0:
 		fov_target = 1.0 - BlockInteraction.bow_power(bow_pull) * 0.15 # the view zooms in while drawing
 	if flying:
-		fov_target *= 1.1
+		fov_target *= 1.1 if not fast_flying else 1.2
 	_fov_factor += (fov_target - _fov_factor) * 0.5
 
 
@@ -1364,6 +1435,27 @@ func _tick_healing() -> void:
 			if health > 1 and not is_creative():
 				health -= 1
 				hurt_ticks = maxi(hurt_ticks, 4) # (the hearts blink)
+
+
+## In survival a view stuck inside a solid block (the head in a wall, the
+## camera pushed into one) sees nothing through it: the block's side picture
+## fills the view, darkened (the classic game's in-wall overlay). Creative
+## flies through blocks as before.
+func _show_in_wall() -> void:
+	var id := Blocks.AIR
+	if world and camera and not is_creative() and not dead:
+		id = world.get_block(Vector3i(camera.global_position.floor()))
+	if id == Blocks.AIR or not Blocks.is_opaque(id):
+		_in_wall_view.visible = false
+		return
+	if id != _in_wall_block:
+		_in_wall_block = id
+		var tile := Blocks.face_tiles[id * 6 + 2]
+		var image := BlockMaterials.tiles().get_layer_data(tile)
+		if image.is_compressed():
+			image.decompress()
+		_in_wall_view.texture = ImageTexture.create_from_image(image)
+	_in_wall_view.visible = true
 
 
 ## Half a heart healed (StatusBars: that heart flashes).

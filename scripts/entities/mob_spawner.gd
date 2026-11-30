@@ -309,6 +309,8 @@ func _suits(category: String, mob_type: String, pos: Vector3i, keep_away: bool =
 		for at in (_round_players if not _round_players.is_empty() else _player_positions()):
 			if at.distance_to(Vector3(pos)) < MIN_DISTANCE:
 				return false
+		if in_sight(pos):
+			return false # (nothing appears before a player's eyes)
 	var darkness := _round_darkness if _round_darkness >= 0.0 else sky_darkness(world)
 	if category == "animal":
 		var ground := Blocks.get_type(below).name
@@ -322,6 +324,35 @@ func _suits(category: String, mob_type: String, pos: Vector3i, keep_away: bool =
 	if world.get_light(pos) > randi_range(0, 31):
 		return false
 	return world.get_combined_light(pos, darkness) <= randi_range(0, 7)
+
+
+## Within this angle of where a player looks (a little more than the view
+## takes in) a spot counts as in sight.
+const SIGHT_ANGLE := deg_to_rad(65.0)
+## Beyond this a player sees nothing (the far fog of the view).
+const SIGHT_RANGE := 96.0
+
+
+## Whether a player could see a creature at `pos` (its feet's cell): in
+## front of them, near enough, nothing solid between their eyes and it
+## (its middle or its head). Natural spawns go only where no one sees.
+func in_sight(pos: Vector3i) -> bool:
+	var middle := Vector3(pos) + Vector3(0.5, 0.9, 0.5)
+	for who in _player_nodes():
+		var eye: Vector3 = who.eye_position()
+		var to := middle - eye
+		var distance := to.length()
+		if distance > SIGHT_RANGE or distance < 0.01:
+			continue
+		var look: Vector3 = who.look_direction()
+		if look.normalized().dot(to / distance) < cos(SIGHT_ANGLE):
+			continue # behind or to the side
+		for target in [middle, Vector3(pos) + Vector3(0.5, 1.6, 0.5)]:
+			var ray: Vector3 = target - eye
+			var hit := world.raycast(eye, ray, ray.length() - 0.2)
+			if not hit.get("hit", false):
+				return true
+	return false
 
 
 ## Room for a creature: air, or a block without a full cube (snow on the

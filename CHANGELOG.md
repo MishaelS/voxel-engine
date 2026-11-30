@@ -15,6 +15,16 @@ Sections:
 
 ### Added
 
+- Creative: flying about three times faster while Ctrl is held ("Fly Faster", rebindable in Controls).
+
+### Fixed
+
+- Creatures no longer spawn where a player can see them: a spot in front of a player (within their view), near enough and with nothing between their eyes and it is skipped, natural spawns and night hordes alike.
+- Respawning at a bed: on it if there is room above it, else on the nearest free spot on solid ground within 2 blocks of it; a bed walled in (or gone) sends the player to the world spawn with the classic game's message (it no longer stuck the player in the blocks over the bed).
+- In survival a view stuck inside a solid block no longer sees through it: the block's picture fills the view, darkened, like the classic game.
+
+### Added
+
 - New worlds: clay disks (round, radius 2-4, two blocks thick) on the floors of lakes, rivers and the sea, like the modern game's; clay blobs in the stone below the sea's level; and now and then a lake in a cavern deep down (water over its floor, air above, clay and gravel on the bottom), never close under the ground. Old worlds keep their land as it was.
 
 ### Added
