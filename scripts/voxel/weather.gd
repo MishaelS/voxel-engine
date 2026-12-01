@@ -11,6 +11,10 @@ extends RefCounted
 var raining := false
 var thundering := false
 var rain_time := 0
+## Game ticks it has been raining without a break (0 while clear): a long
+## rain (LONG_RAIN) soaks the ground (cobblestone under grass gets mossy).
+var rained_ticks := 0
+const LONG_RAIN := 6000
 var thunder_time := 0
 ## 0..1, fading with the rain (sky color, light, sound).
 var rain_strength := 0.0
@@ -33,6 +37,7 @@ func tick() -> void:
 		if rain_time <= 0:
 			raining = not raining
 			rain_time = randi_range(3600, 15600) if raining else randi_range(12000, 180000)
+	rained_ticks = rained_ticks + 1 if raining else 0
 	rain_strength = move_toward(rain_strength, 1.0 if raining else 0.0, 0.01)
 	thunder_strength = move_toward(thunder_strength, 1.0 if raining and thundering else 0.0, 0.01)
 
@@ -43,6 +48,11 @@ func set_weather(kind: String, ticks: int) -> void:
 	thundering = kind == "thunder"
 	rain_time = ticks
 	thunder_time = ticks
+
+
+## Whether it has rained without a break long enough to soak the ground.
+func long_rain() -> bool:
+	return raining and rained_ticks >= LONG_RAIN
 
 
 func is_storming() -> bool:
@@ -57,7 +67,7 @@ func sky_darkness() -> float:
 
 func save_state() -> Dictionary:
 	return {"raining": raining, "thundering": thundering, "rain_time": rain_time, "thunder_time": thunder_time,
-		"rain_strength": rain_strength, "thunder_strength": thunder_strength}
+		"rain_strength": rain_strength, "thunder_strength": thunder_strength, "rained_ticks": rained_ticks}
 
 
 func load_state(saved: Dictionary) -> void:
@@ -67,6 +77,7 @@ func load_state(saved: Dictionary) -> void:
 	thunder_time = saved.get("thunder_time", thunder_time)
 	rain_strength = saved.get("rain_strength", 1.0 if raining else 0.0)
 	thunder_strength = saved.get("thunder_strength", 0.0)
+	rained_ticks = saved.get("rained_ticks", 0) if raining else 0
 
 
 ## Whether rain (or snow) reaches this cell from the sky: nothing above it.

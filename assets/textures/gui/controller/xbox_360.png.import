@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bq5lc8j8m8xw7"
-path="res://.godot/imported/pause.png-80e95023b47288f3957827a0ed837c17.ctex"
+uid="uid://cq1dl1hyrhvj0"
+path="res://.godot/imported/xbox_360.png-88c29809a7ac74e58760400bd060ccf6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/extra/touch/pause.png"
-dest_files=["res://.godot/imported/pause.png-80e95023b47288f3957827a0ed837c17.ctex"]
+source_file="res://assets/textures/gui/controller/xbox_360.png"
+dest_files=["res://.godot/imported/xbox_360.png-88c29809a7ac74e58760400bd060ccf6.ctex"]
 
 [params]
 

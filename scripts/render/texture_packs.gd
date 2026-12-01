@@ -27,7 +27,10 @@ extends RefCounted
 ##   studio screen), title/background.png (a still picture behind the title
 ##   menu instead of the live world), title/bg/panorama0..5.png (a turning
 ##   cube panorama instead), title/shade.png (the shade over it),
-##   gui/creative.png (the creative inventory).
+##   gui/creative.png (the creative inventory), art/<name>.png or
+##   painting/<name>.png (more paintings, one picture each: Painting),
+##   gui/controller/<kind>.png (a controller's buttons: GamepadGlyphs),
+##   gui/touch.png (the phone's buttons: TouchControls).
 ## Any file a pack has replaces the game's; the rest stay. Pictures are
 ## used at Beta's sizes (BETA_SIZES; a bigger or smaller one is scaled to
 ## it), and parts of a file (the hotbar in gui.png, a heart in icons.png)
@@ -435,8 +438,18 @@ static func load_image(path: String) -> Image:
 
 
 ## A part of a Beta file (the hotbar in gui/gui.png...), in its pixels.
+## Empty in the pack's file (a part the game adds where Beta's file has
+## nothing: the achievement plate, the creative tabs in gui.png): the
+## game's own.
 static func region(file: String, rect: Rect2i) -> Image:
-	return load_image(GAME_TEXTURES + file).get_region(rect)
+	var image := load_image(GAME_TEXTURES + file).get_region(rect)
+	if image.is_invisible() and not active().is_empty():
+		var own := (load(GAME_TEXTURES + file) as Texture2D).get_image()
+		if own.is_compressed():
+			own.decompress()
+		own.convert(Image.FORMAT_RGBA8)
+		image = own.get_region(rect)
+	return image
 
 
 ## Parts of a Beta file put together: [[source rect, place], ...] on a

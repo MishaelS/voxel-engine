@@ -27,7 +27,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	var shown := Net.is_online() and Input.is_physical_key_pressed(KEY_TAB) and not GameInput.is_blocked()
+	var shown := Net.is_online() and (Input.is_physical_key_pressed(KEY_TAB) or Gamepad.list_held) and not GameInput.is_blocked()
 	if shown != visible:
 		visible = shown
 	if visible:

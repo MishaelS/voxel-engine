@@ -201,6 +201,9 @@ func _register_all() -> void:
 	define("controls", Setting.range_of("mouse_sensitivity", "Sensitivity", 10, 200, 100, 5) \
 		.format_with(func(v: float) -> String: return "%d%%" % int(v)))
 	define("controls", Setting.toggle("invert_mouse", "Invert Mouse", false))
+	# A controller's right stick (Gamepad): how fast it looks round.
+	define("controls", Setting.range_of("controller_look_speed", "Look Speed", 10, 200, 100, 5) \
+		.format_with(func(v: float) -> String: return "%d%%" % int(v)))
 
 
 ## Registers a saved setting; its value lives in this store.

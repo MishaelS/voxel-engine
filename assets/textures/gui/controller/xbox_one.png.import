@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dwditaiindx12"
-path="res://.godot/imported/walk_forward_left.png-b16b9652d03ca34d237693007f698d17.ctex"
+uid="uid://co7k53tvm3244"
+path="res://.godot/imported/xbox_one.png-4f82878d2a7667e3e72957626c6e429b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/extra/touch/walk_forward_left.png"
-dest_files=["res://.godot/imported/walk_forward_left.png-b16b9652d03ca34d237693007f698d17.ctex"]
+source_file="res://assets/textures/gui/controller/xbox_one.png"
+dest_files=["res://.godot/imported/xbox_one.png-4f82878d2a7667e3e72957626c6e429b.ctex"]
 
 [params]
 

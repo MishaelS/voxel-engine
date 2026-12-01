@@ -244,8 +244,19 @@ func _entries(id: String) -> Array:
 				result.append(_setting_entry(Settings.get_setting("touch_button_size")))
 			result.append({"group": "Mouse"})
 			for setting: Setting in Settings.in_category("controls"):
-				if not setting.key in ["control_mode", "touch_button_size"]:
+				if not setting.key in ["control_mode", "touch_button_size", "controller_look_speed"]:
 					result.append(_setting_entry(setting))
+			# A controller (Gamepad): its picture, its look speed and what its
+			# buttons do (not rebound; its button pictures by its kind).
+			result.append({"group": "Controller"})
+			result.append({"build": func() -> Control: return ControllerLayout.new()})
+			result.append({"build": _controller_note})
+			result.append(_setting_entry(Settings.get_setting("controller_look_speed")))
+			for list: Array in [GamepadGlyphs.IN_WORLD, GamepadGlyphs.IN_MENUS]:
+				if list == GamepadGlyphs.IN_MENUS:
+					result.append({"build": func() -> Control: return _dim_line("In the menus and windows:")})
+				for entry: Array in list:
+					result.append({"label": entry[1], "build": _glyph_row.bind(entry[0], entry[1])})
 			var category := ""
 			for binding: Array in KeyBindings.ACTIONS:
 				if binding[2] != category:
@@ -489,6 +500,41 @@ func _key_row(action: String, label_text: String) -> Control:
 			Settings.save_settings())
 
 
+## Which controller is connected (its pictures are used), or none.
+func _controller_note() -> Control:
+	var text := Lang.t("No controller connected: plug one in and press a button")
+	if Gamepad.connected():
+		text = Lang.t("Controller: %s") % GamepadGlyphs.kind_name()
+	var label := _dim_line(text)
+	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	return label
+
+
+func _dim_line(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_color_override("font_color", DIM_TEXT)
+	return label
+
+
+## A control of the controller: what it does, its button pictures.
+func _glyph_row(keys: Array, label_text: String) -> Control:
+	var box := HBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 2 * P)
+	for key: Variant in keys:
+		var icon := TextureRect.new()
+		icon.texture = GamepadGlyphs.icon(key)
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size = Vector2(15, 15) * P
+		box.add_child(icon)
+	return _row(label_text, box)
+
+
 func _shader_pack_row() -> Control:
 	var button := _make_button("", func() -> void: menu.push(ShadersScreen.new()))
 	button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -554,11 +600,17 @@ func _choose_skin() -> void:
 	dialog.popup_centered_ratio(0.6)
 
 
-## The texture packs: the ones on first (framed, numbered: the first one's
-## files win, then the next one's, then the game's), with arrows to move
-## them; then the others. Clicking a pack puts it on (on top) or off; the
-## game's own textures ("Default") are always under them. Used from the
-## next start.
+## The texture packs, in two groups that fold like the others:
+## - Selected Texture Packs: the ones on, numbered (the first one's files
+##   win, then the next one's), with arrows to move them and a "-" to take
+##   one off; the game's own textures ("Default") always under them;
+## - Available Texture Packs: the others, a "+" (or a click on the row)
+##   puts one on, on top.
+## A pack's picture, name and pack.txt (its two lines; Beta's colour codes,
+## "§" and a letter, are shown in their colours). The choice is kept at
+## once, but the textures are taken when the game starts: Apply Texture
+## Packs (when the choice differs from the packs in use) restarts the game
+## (in a world: saved first, after asking).
 func _texture_pack_list() -> Control:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2 * P)
@@ -570,23 +622,23 @@ func _texture_pack_list() -> Control:
 	var change := func(list: PackedStringArray) -> void:
 		Settings.set_texture_packs(list)
 		show_category("texture_packs")
+	var apply := _wide_button("Apply Texture Packs", _apply_texture_packs)
+	apply.disabled = on == TexturePacks.active()
+	apply.tooltip_text = Lang.t("Restarts the game with the packs chosen")
+	column.add_child(apply)
+
+	var selected := VBoxContainer.new()
+	selected.add_theme_constant_override("separation", 2 * P)
+	selected.visible = not _folded.get("Selected Texture Packs", false)
+	column.add_child(_group_header("Selected Texture Packs", selected))
+	column.add_child(selected)
 	for i in on.size():
 		var pack := on[i]
-		var row := _pack_row(pack, true, func() -> void:
+		var take_off := func() -> void:
 			var list := on.duplicate()
 			list.remove_at(i)
-			change.call(list))
-		row.get_child(1).text = "%d. %s" % [i + 1, row.get_child(1).text]
-		var arrows := HBoxContainer.new()
-		arrows.anchor_left = 1.0
-		arrows.anchor_right = 1.0
-		arrows.anchor_top = 0.5
-		arrows.anchor_bottom = 0.5
-		arrows.offset_left = -(ROW_HEIGHT * 2 + 5 * P)
-		arrows.offset_right = -3 * P
-		arrows.offset_top = -ROW_HEIGHT / 2.0
-		arrows.offset_bottom = ROW_HEIGHT / 2.0
-		arrows.add_theme_constant_override("separation", 2 * P)
+			change.call(list)
+		var buttons: Array[Button] = []
 		for step in [-1, 1]:
 			var to: int = i + step
 			var arrow := _make_button("▲" if step < 0 else "▼", func() -> void:
@@ -594,23 +646,39 @@ func _texture_pack_list() -> Control:
 				list[i] = list[to]
 				list[to] = pack
 				change.call(list))
-			arrow.custom_minimum_size = Vector2(ROW_HEIGHT, ROW_HEIGHT)
 			arrow.disabled = to < 0 or to >= on.size()
 			arrow.tooltip_text = Lang.t("Higher: its files win") if step < 0 else Lang.t("Lower")
-			arrows.add_child(arrow)
-		row.add_child(arrows)
-		row.get_child(1).offset_right = -(ROW_HEIGHT * 2 + 7 * P)
-		column.add_child(row)
+			buttons.append(arrow)
+		var minus := _make_button("-", take_off)
+		minus.tooltip_text = Lang.t("Take it off")
+		buttons.append(minus)
+		selected.add_child(_pack_row(pack, "%d. " % (i + 1), take_off, buttons))
+	selected.add_child(_pack_row("", "", Callable(), []))
+
+	var available := VBoxContainer.new()
+	available.add_theme_constant_override("separation", 2 * P)
+	available.visible = not _folded.get("Available Texture Packs", false)
+	column.add_child(_group_header("Available Texture Packs", available))
+	column.add_child(available)
 	for pack in there:
 		if on.has(pack):
 			continue
-		column.add_child(_pack_row(pack, false, func() -> void:
+		var put_on := func() -> void:
 			var list := PackedStringArray([pack])
 			list.append_array(on)
-			change.call(list)))
-	column.add_child(_pack_row("", on.is_empty(), func() -> void: change.call(PackedStringArray())))
+			change.call(list)
+		var plus := _make_button("+", put_on)
+		plus.tooltip_text = Lang.t("Put it on")
+		available.add_child(_pack_row(pack, "", put_on, [plus]))
+	if available.get_child_count() == 0:
+		var none := Label.new()
+		none.text = "No other packs in the pack folder"
+		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		none.add_theme_color_override("font_color", DIM_TEXT)
+		available.add_child(none)
+
 	var note := Label.new()
-	note.text = "Click a pack to put it on or off; several can be on: the higher one's files win, the game's fill in the rest. Used from the next start. Beta 1.7.3 texture packs (.zip or a folder) go into the pack folder."
+	note.text = "Several packs can be on: the higher one's files win, the game's fill in the rest. Beta 1.7.3 texture packs (.zip or a folder) go into the pack folder."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.add_theme_color_override("font_color", DIM_TEXT)
@@ -621,13 +689,50 @@ func _texture_pack_list() -> Control:
 	return column
 
 
-func _pack_row(pack: String, picked: bool, on_pressed: Callable) -> Control:
-	const PACK_ICON := 32 * P
-	var button := Button.new()
-	button.custom_minimum_size = Vector2(0, PACK_ICON + 4 * P)
-	button.flat = not picked
-	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(on_pressed)
+## Restarts the game so the packs chosen are taken (in a world: asks, then
+## saves it first).
+func _apply_texture_packs() -> void:
+	var restart := func() -> void:
+		var game := get_tree().get_first_node_in_group("game")
+		if game and game.has_method("save_game"):
+			game.save_game()
+		OS.set_restart_on_exit(true, OS.get_cmdline_args())
+		get_tree().quit()
+	if get_tree().get_first_node_in_group("game"):
+		menu.push(ConfirmScreen.new("Apply texture packs?", Lang.t("The game restarts; the world is saved first."),
+			"Restart", restart))
+	else:
+		restart.call()
+
+
+const PACK_ICON := 32 * P
+## Beta's colour codes ("§" and 0-9 or a-f) in a pack's description.
+const PACK_COLORS := {"0": "000000", "1": "0000aa", "2": "00aa00", "3": "00aaaa", "4": "aa0000",
+	"5": "aa00aa", "6": "ffaa00", "7": "aaaaaa", "8": "555555", "9": "5555ff", "a": "55ff55",
+	"b": "55ffff", "c": "ff5555", "d": "ff55ff", "e": "ffff55", "f": "ffffff"}
+
+
+## A pack's row: its picture, its name (`prefix` before it) and description,
+## the buttons at its right; dark, framed when the mouse is on it. A click on
+## the row does `on_pressed` (none for Default).
+func _pack_row(pack: String, prefix: String, on_pressed: Callable, buttons: Array[Button]) -> Control:
+	var row := Button.new()
+	row.custom_minimum_size = Vector2(0, PACK_ICON + 4 * P)
+	row.focus_mode = Control.FOCUS_NONE
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0, 0, 0, 0.35)
+	var hover := StyleBoxFlat.new()
+	hover.bg_color = Color(0, 0, 0, 0.85)
+	hover.border_color = Color("a0a0a0")
+	hover.set_border_width_all(P)
+	for state in ["normal", "disabled", "focus"]:
+		row.add_theme_stylebox_override(state, normal)
+	for state in ["hover", "pressed", "hover_pressed"]:
+		row.add_theme_stylebox_override(state, hover if on_pressed.is_valid() else normal)
+	if on_pressed.is_valid():
+		row.pressed.connect(on_pressed)
+	else:
+		row.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	var icon := TextureRect.new()
 	icon.texture = TexturePacks.icon(pack)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -636,20 +741,78 @@ func _pack_row(pack: String, picked: bool, on_pressed: Callable) -> Control:
 	icon.position = Vector2(2, 2) * P
 	icon.size = Vector2(PACK_ICON, PACK_ICON)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(icon)
-	var text := Label.new()
-	text.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	var about := TexturePacks.description(pack) if pack != "" else Lang.t("The default look of Voxel Engine")
-	text.text = (Lang.t("Default") if pack == "" else pack) + ("\n" + about if about != "" else "")
-	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	text.offset_left = PACK_ICON + 6 * P
-	text.offset_top = 3 * P
-	text.offset_right = -2 * P
-	text.clip_text = true
-	text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(text)
-	return button
+	row.add_child(icon)
+	var button_box := HBoxContainer.new()
+	button_box.add_theme_constant_override("separation", 2 * P)
+	var buttons_width := 0
+	for button in buttons:
+		button.custom_minimum_size = Vector2(ROW_HEIGHT, ROW_HEIGHT)
+		button_box.add_child(button)
+		buttons_width += ROW_HEIGHT + 2 * P
+	if not buttons.is_empty():
+		button_box.anchor_left = 1.0
+		button_box.anchor_right = 1.0
+		button_box.anchor_top = 0.5
+		button_box.anchor_bottom = 0.5
+		button_box.offset_left = -(buttons_width + P)
+		button_box.offset_right = -3 * P
+		button_box.offset_top = -ROW_HEIGHT / 2.0
+		button_box.offset_bottom = ROW_HEIGHT / 2.0
+		row.add_child(button_box)
+	var name_label := Label.new()
+	name_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	name_label.text = prefix + (Lang.t("Default") if pack == "" else pack)
+	name_label.position = Vector2(PACK_ICON + 6 * P, 2 * P)
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(name_label)
+	var about := RichTextLabel.new()
+	about.bbcode_enabled = true
+	about.fit_content = true
+	about.scroll_active = false
+	about.autowrap_mode = TextServer.AUTOWRAP_OFF
+	about.clip_contents = true
+	about.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	about.add_theme_color_override("default_color", DIM_TEXT)
+	about.add_theme_font_override("normal_font", get_theme_font("font", "Label"))
+	about.add_theme_font_size_override("normal_font_size", get_theme_font_size("font_size", "Label"))
+	var text := TexturePacks.description(pack) if pack != "" else Lang.t("The default look of Voxel Engine")
+	about.text = _pack_colors(text)
+	about.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(about)
+	# Placed when the row has its width (the text up to the buttons).
+	row.resized.connect(func() -> void:
+		var right := row.size.x - (buttons_width + 4 * P if not buttons.is_empty() else 2 * P)
+		name_label.size = Vector2(right - name_label.position.x, name_label.get_minimum_size().y)
+		about.position = Vector2(name_label.position.x, name_label.position.y + name_label.size.y)
+		about.size = Vector2(right - about.position.x, row.size.y - about.position.y - P))
+	return row
+
+
+## A pack's description with Beta's colour codes turned into colours
+## (§0-§f; §r back to the plain colour; §k-§o and unknown ones dropped).
+static func _pack_colors(text: String) -> String:
+	var out := ""
+	var open := false
+	var i := 0
+	while i < text.length():
+		var c := text[i]
+		if c == "§" and i + 1 < text.length():
+			var code := text[i + 1].to_lower()
+			if open:
+				out += "[/color]"
+				open = false
+			if PACK_COLORS.has(code):
+				out += "[color=#%s]" % PACK_COLORS[code]
+				open = true
+			i += 2
+			continue
+		out += "[lb]" if c == "[" else c
+		i += 1
+	if open:
+		out += "[/color]"
+	return out
 
 
 ## The languages, the current one marked; a click switches at once.

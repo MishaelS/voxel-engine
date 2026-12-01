@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bvx6gydmynjip"
-path="res://.godot/imported/walk_left.png-7d34a2870b1a5df72647029b92a210e3.ctex"
+uid="uid://dug6k5yyj6a5x"
+path="res://.godot/imported/switch.png-a4e4443c36121d669b036a9021a8d13d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/extra/touch/walk_left.png"
-dest_files=["res://.godot/imported/walk_left.png-7d34a2870b1a5df72647029b92a210e3.ctex"]
+source_file="res://assets/textures/gui/controller/switch.png"
+dest_files=["res://.godot/imported/switch.png-a4e4443c36121d669b036a9021a8d13d.ctex"]
 
 [params]
 

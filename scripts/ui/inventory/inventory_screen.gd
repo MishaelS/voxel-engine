@@ -72,6 +72,8 @@ const HIGHLIGHT_COLOR := Color(1, 1, 1, 0.5)
 @export var player: Player
 
 var _open := false
+## An inventory window is open (Gamepad's hints).
+static var showing := false
 var _mode := Mode.INVENTORY
 var _creative := false
 var _window: TextureRect
@@ -181,6 +183,7 @@ func _open_mode(mode: Mode) -> void:
 	if _open or player == null or player.dead:
 		return
 	_open = true
+	showing = true
 	_mode = mode
 	_creative = player.is_creative() and mode == Mode.INVENTORY and creative_catalog
 	if mode == Mode.INVENTORY:
@@ -206,6 +209,13 @@ func _add_creative_tabs() -> void:
 		tab.button_pressed = catalog == _creative
 		tab.tooltip_text = tabs[k][2]
 		tab.size = Vector2(24, 24) * P
+		# gui.png's tabs: darker, lighter under the mouse, the one shown
+		# like the window.
+		for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			var box := StyleBoxTexture.new()
+			box.texture = UiTheme.gui_texture({"hover": "creative_tab_hover.png", "pressed": "creative_tab_selected.png",
+				"hover_pressed": "creative_tab_selected.png"}.get(state, "creative_tab.png"))
+			tab.add_theme_stylebox_override(state, box)
 		tab.position = Vector2(-26, 4 + k * 26) * P
 		tab.mouse_filter = Control.MOUSE_FILTER_STOP
 		var icon := ItemSlotView.new()
@@ -257,6 +267,7 @@ func close() -> void:
 	_reset_drags()
 	_touch_slot = NO_TOUCH
 	_open = false
+	showing = false
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	GameInput.unlock()

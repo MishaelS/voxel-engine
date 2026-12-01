@@ -88,8 +88,10 @@ var camera: Camera3D
 var held_item: HeldItem
 ## The player's body with its armor, seen in the third-person view.
 var body: PlayerModel
-## F5: the camera behind the player, like the classic game.
+## F5: the camera behind the player, like the classic game; pressed again,
+## in front of it looking back at it (`front_view`); a third time, the eyes.
 var third_person := false
+var front_view := false
 var _shadow: BlobShadow
 ## Arrows stuck in the player (StuckArrows: drawn on the body); one falls
 ## out every 20 * (30 - count) ticks, like the modern game's.
@@ -545,7 +547,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and GameInput.is_captured() and not sleeping:
 		turn(event.relative)
 	elif event.is_action_pressed("toggle_perspective") and not event.is_echo():
-		third_person = not third_person
+		# Eyes -> behind -> in front -> eyes.
+		if not third_person:
+			third_person = true
+		elif not front_view:
+			front_view = true
+		else:
+			third_person = false
+			front_view = false
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("jump") and not event.is_echo():
 		if is_creative():
@@ -653,9 +662,13 @@ func _update_camera(alpha: float, delta: float) -> void:
 		var roll := sin(f * f * f * f * PI) * deg_to_rad(14.0)
 		transform_3d = Transform3D(Basis(Vector3.BACK, -roll), Vector3.ZERO) * transform_3d
 	if third_person:
-		# The classic third-person view: 4 blocks behind the eyes, closer
-		# when a block is in the way.
+		# The classic third-person view: 4 blocks behind the eyes (or in
+		# front of them, turned round to look at the player), closer when a
+		# block is in the way.
 		var back := Basis(Vector3.RIGHT, _pitch) * Vector3(0, 0, THIRD_PERSON_DISTANCE)
+		if front_view:
+			back = -back
+			transform_3d.basis = transform_3d.basis * Basis(Vector3.UP, PI)
 		var eye_point := global_position + Vector3(0, eye, 0)
 		var distance := THIRD_PERSON_DISTANCE
 		if world:

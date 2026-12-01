@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bcrwfyu82g5gi"
-path="res://.godot/imported/inventory.png-1c177fee878c91697f0049546e8df501.ctex"
+uid="uid://dsjau76ebu7jp"
+path="res://.godot/imported/ps3.png-b78ecfcfd730c85fb1c350b229fe571b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/extra/touch/inventory.png"
-dest_files=["res://.godot/imported/inventory.png-1c177fee878c91697f0049546e8df501.ctex"]
+source_file="res://assets/textures/gui/controller/ps3.png"
+dest_files=["res://.godot/imported/ps3.png-b78ecfcfd730c85fb1c350b229fe571b.ctex"]
 
 [params]
 

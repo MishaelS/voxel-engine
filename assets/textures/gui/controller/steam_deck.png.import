@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pfsuybqppshb"
-path="res://.godot/imported/walk_back.png-c233c342c8fcf996be8f83e71f7af9f5.ctex"
+uid="uid://drpwyhuy5d806"
+path="res://.godot/imported/steam_deck.png-55fd54989d5929c8f41841de1740e5c7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/extra/touch/walk_back.png"
-dest_files=["res://.godot/imported/walk_back.png-c233c342c8fcf996be8f83e71f7af9f5.ctex"]
+source_file="res://assets/textures/gui/controller/steam_deck.png"
+dest_files=["res://.godot/imported/steam_deck.png-55fd54989d5929c8f41841de1740e5c7.ctex"]
 
 [params]
 

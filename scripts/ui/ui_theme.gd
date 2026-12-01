@@ -184,6 +184,13 @@ const GUI_PARTS := {
 	"widgets/widget0.png": ["gui/gui.png", Rect2i(0, 46, 200, 20)], # disabled button
 	"widgets/widget1.png": ["gui/gui.png", Rect2i(0, 66, 200, 20)], # button
 	"widgets/widget2.png": ["gui/gui.png", Rect2i(0, 86, 200, 20)], # button under the mouse
+	# The game's own, below Beta's in gui.png (a Beta pack's gui.png has
+	# nothing there: the game's are used, TexturePacks.region).
+	"toast.png": ["gui/gui.png", Rect2i(0, 112, 160, 32)], # the achievement plate
+	"slot_locked.png": ["gui/gui.png", Rect2i(0, 144, 18, 18)], # a locked slot, its frame too
+	"creative_tab.png": ["gui/gui.png", Rect2i(24, 144, 24, 24)],
+	"creative_tab_selected.png": ["gui/gui.png", Rect2i(48, 144, 24, 24)],
+	"creative_tab_hover.png": ["gui/gui.png", Rect2i(72, 144, 24, 24)],
 	# A slider's knob: the button's ends, like Beta's.
 	"widgets/widget3.png": ["gui/gui.png", Vector2i(7, 20), [[Rect2i(0, 66, 4, 20), Vector2i(0, 0)], [Rect2i(197, 66, 3, 20), Vector2i(4, 0)]]],
 	"widgets/widget4.png": ["gui/gui.png", Vector2i(7, 20), [[Rect2i(0, 86, 4, 20), Vector2i(0, 0)], [Rect2i(197, 86, 3, 20), Vector2i(4, 0)]]],

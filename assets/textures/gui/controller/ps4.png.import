@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ulneb5t2ryid"
-path="res://.godot/imported/jump.png-35a08b8ab8d7baab6a3faab92a546769.ctex"
+uid="uid://ch6d7jxw7ovd7"
+path="res://.godot/imported/ps4.png-82830b3145f9d3f18c521ce3ac162158.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/extra/touch/jump.png"
-dest_files=["res://.godot/imported/jump.png-35a08b8ab8d7baab6a3faab92a546769.ctex"]
+source_file="res://assets/textures/gui/controller/ps4.png"
+dest_files=["res://.godot/imported/ps4.png-82830b3145f9d3f18c521ce3ac162158.ctex"]
 
 [params]
 

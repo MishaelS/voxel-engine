@@ -30,11 +30,25 @@ const HOLD_SECONDS := 0.3
 ## View turn per GUI unit of a finger's move, in mouse pixels.
 const LOOK_SCALE := 1.5
 
-## The buttons' pictures are in assets/textures/extra/touch/ (replace them
-## to change the look): a 16 x 16 icon is drawn on a menu button (UiTheme),
-## a larger picture is the whole button, stretched over it. Seen through.
+## The buttons' pictures are all in one picture, gui/touch.png (TOUCH_PARTS
+## says where; a texture pack can have its own): a picture up to 16 x 16 is
+## an icon drawn on a menu button (UiTheme), a larger one is the whole
+## button, stretched over it. Seen through.
 const OPACITY := 0.6
-const ICONS := "res://assets/textures/extra/touch/"
+const ATLAS := "res://assets/textures/gui/touch.png"
+const TOUCH_PARTS := {
+	"walk_forward_left": Rect2i(0, 0, 100, 100),
+	"walk_forward": Rect2i(100, 0, 100, 100),
+	"walk_forward_right": Rect2i(200, 0, 100, 100),
+	"jump": Rect2i(300, 0, 100, 100),
+	"walk_left": Rect2i(0, 100, 100, 100),
+	"sneak": Rect2i(100, 100, 100, 100),
+	"walk_right": Rect2i(200, 100, 100, 100),
+	"pause": Rect2i(300, 100, 100, 100),
+	"chat": Rect2i(0, 200, 100, 100),
+	"walk_back": Rect2i(100, 200, 100, 100),
+	"inventory": Rect2i(200, 200, 22, 22),
+}
 var _icons := {} # name -> Texture2D
 
 enum Job { STICK, WORLD, BUTTON, HOTBAR }
@@ -353,7 +367,10 @@ const PRESSED := Color(1.35, 1.35, 1.35)
 ## than an icon, the picture alone stretched over the button.
 func _button(id: String, rect: Rect2, lit: bool) -> void:
 	if not _icons.has(id):
-		_icons[id] = TexturePacks.load_texture(ICONS + id + ".png")
+		var part := AtlasTexture.new()
+		part.atlas = TexturePacks.load_texture(ATLAS)
+		part.region = Rect2(TOUCH_PARTS.get(id, Rect2i()))
+		_icons[id] = part if TOUCH_PARTS.has(id) else null
 	var texture: Texture2D = _icons[id]
 	var picture := texture.get_size() if texture else Vector2.ZERO
 	if picture.x > ICON_SIZE or picture.y > ICON_SIZE:

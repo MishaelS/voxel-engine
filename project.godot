@@ -31,6 +31,7 @@ Settings="*res://scripts/settings/settings.gd"
 ShaderPacks="*res://scripts/render/shader_packs.gd"
 Sounds="*res://scripts/core/sounds.gd"
 Net="*res://scripts/net/net.gd"
+Gamepad="*res://scripts/core/gamepad.gd"
 
 [display]
 

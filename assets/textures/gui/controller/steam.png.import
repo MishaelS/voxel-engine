@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b5owr4wak18as"
-path="res://.godot/imported/sneak.png-c7c955ed486c666bdb70ea7aeb51e10f.ctex"
+uid="uid://bmemq3nerl5ix"
+path="res://.godot/imported/steam.png-3511fe9658bfaef4697dbad4164d616e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/extra/touch/sneak.png"
-dest_files=["res://.godot/imported/sneak.png-c7c955ed486c666bdb70ea7aeb51e10f.ctex"]
+source_file="res://assets/textures/gui/controller/steam.png"
+dest_files=["res://.godot/imported/steam.png-3511fe9658bfaef4697dbad4164d616e.ctex"]
 
 [params]
 

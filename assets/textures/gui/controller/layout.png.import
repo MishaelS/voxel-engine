@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://but03tcyj3lho"
-path="res://.godot/imported/walk_right.png-12fc77868ef24cbe9f22f7fb8ecb3454.ctex"
+uid="uid://ca4mytwgrt6rx"
+path="res://.godot/imported/layout.png-4d1eead7f315f68ffb27c4a96b3a248b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/extra/touch/walk_right.png"
-dest_files=["res://.godot/imported/walk_right.png-12fc77868ef24cbe9f22f7fb8ecb3454.ctex"]
+source_file="res://assets/textures/gui/controller/layout.png"
+dest_files=["res://.godot/imported/layout.png-4d1eead7f315f68ffb27c4a96b3a248b.ctex"]
 
 [params]
 
