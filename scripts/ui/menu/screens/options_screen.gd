@@ -244,7 +244,7 @@ func _entries(id: String) -> Array:
 				result.append(_setting_entry(Settings.get_setting("touch_button_size")))
 			result.append({"group": "Mouse"})
 			for setting: Setting in Settings.in_category("controls"):
-				if not setting.key in ["control_mode", "touch_button_size", "controller_look_speed"]:
+				if not setting.key in ["control_mode", "touch_button_size", "controller_look_speed", "controller_hints"]:
 					result.append(_setting_entry(setting))
 			# A controller (Gamepad): its picture, its look speed and what its
 			# buttons do (not rebound; its button pictures by its kind).
@@ -252,6 +252,7 @@ func _entries(id: String) -> Array:
 			result.append({"build": func() -> Control: return ControllerLayout.new()})
 			result.append({"build": _controller_note})
 			result.append(_setting_entry(Settings.get_setting("controller_look_speed")))
+			result.append(_setting_entry(Settings.get_setting("controller_hints")))
 			for list: Array in [GamepadGlyphs.IN_WORLD, GamepadGlyphs.IN_MENUS]:
 				if list == GamepadGlyphs.IN_MENUS:
 					result.append({"build": func() -> Control: return _dim_line("In the menus and windows:")})

@@ -204,6 +204,10 @@ func _register_all() -> void:
 	# A controller's right stick (Gamepad): how fast it looks round.
 	define("controls", Setting.range_of("controller_look_speed", "Look Speed", 10, 200, 100, 5) \
 		.format_with(func(v: float) -> String: return "%d%%" % int(v)))
+	# The hints of what a controller's buttons do in the menus (Gamepad):
+	# their size, or none.
+	define("controls", Setting.choice("controller_hints", "Button Hints",
+		PackedStringArray(["OFF", "Small", "Medium", "Large"]), 2))
 
 
 ## Registers a saved setting; its value lives in this store.

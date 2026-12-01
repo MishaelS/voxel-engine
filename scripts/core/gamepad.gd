@@ -401,47 +401,166 @@ func _mask() -> int:
 
 # --- Hints --------------------------------------------------------------------------
 
-## The row of button pictures and what they do, at the bottom left ("": none).
+## Sizes of the hints by the Button Hints setting (Off, Small, Medium, Large).
+const HINT_SCALES := [0.0, 0.75, 1.0, 1.5]
+## How often the free room for the hints is looked for again (msec).
+const HINT_PLACE_MS := 150
+## The hints' margin from the screen's edges and from the rest (screen pixels).
+const HINT_MARGIN := 4.0
+## Rows tried for the hints, from the bottom up (screen pixels apart).
+const HINT_ROW_STEP := 4.0
+
+var _hints_scale := -1.0
+var _hints_placed_at := 0
+
+
+## The row of button pictures and what they do ("": none), as big as the
+## Button Hints setting says, where it covers nothing (_place_hints).
 func _show_hints(what: String) -> void:
-	if what == _hints_for:
-		if what != "":
-			_place_hints()
-		return
-	_hints_for = what
-	for child in _hints.get_children():
-		child.queue_free()
-	_hints.visible = what != ""
+	var wanted: float = HINT_SCALES[clampi(int(Settings.get_value("controller_hints")), 0, HINT_SCALES.size() - 1)]
+	if wanted == 0.0:
+		what = ""
+	if what != _hints_for:
+		_hints_for = what
+		_hints_scale = -1.0
+		_hints_placed_at = 0
+		if what == "":
+			_build_hints(0.0)
+			return
 	if what == "":
 		return
+	if Time.get_ticks_msec() - _hints_placed_at >= HINT_PLACE_MS:
+		_hints_placed_at = Time.get_ticks_msec()
+		_place_hints(wanted)
+
+
+func _build_hints(scale: float) -> void:
+	if scale == _hints_scale:
+		return
+	_hints_scale = scale
+	for child in _hints.get_children():
+		_hints.remove_child(child)
+		child.queue_free()
+	if scale == 0.0 or _hints_for == "":
+		_hints.visible = false
+		return
 	var P := UiTheme.PIXEL
-	for hint: Array in (INVENTORY_HINTS if what == "inventory" else MENU_HINTS):
+	_hints.add_theme_constant_override("separation", roundi(10 * P * scale))
+	for hint: Array in (INVENTORY_HINTS if _hints_for == "inventory" else MENU_HINTS):
 		var pair := HBoxContainer.new()
-		pair.add_theme_constant_override("separation", 3 * P)
+		pair.add_theme_constant_override("separation", roundi(3 * P * scale))
 		pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var icon := TextureRect.new()
 		icon.texture = GamepadGlyphs.icon(hint[0])
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.custom_minimum_size = Vector2(15, 15) * P
+		icon.custom_minimum_size = (Vector2(15, 15) * P * scale).round()
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pair.add_child(icon)
 		var label := Label.new()
 		label.text = hint[1]
 		label.add_theme_font_override("font", UiTheme.font())
-		label.add_theme_font_size_override("font_size", UiTheme.FONT_SIZE)
+		label.add_theme_font_size_override("font_size", roundi(UiTheme.FONT_SIZE * scale))
 		label.add_theme_color_override("font_color", Color.WHITE)
 		label.add_theme_color_override("font_shadow_color", UiTheme.SHADOW_COLOR)
-		label.add_theme_constant_override("shadow_offset_x", P)
-		label.add_theme_constant_override("shadow_offset_y", P)
+		label.add_theme_constant_override("shadow_offset_x", maxi(roundi(P * scale), 1))
+		label.add_theme_constant_override("shadow_offset_y", maxi(roundi(P * scale), 1))
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pair.add_child(label)
 		_hints.add_child(pair)
 	_hints.reset_size()
-	_place_hints()
 
 
-func _place_hints() -> void:
+## Puts the hints where they cover nothing: as low on the screen as there
+## is a row free for them (left first, in a gap between the buttons,
+## windows and words), as big as the setting says or smaller (down to Small)
+## if that row is too narrow; hidden if nowhere fits.
+func _place_hints(wanted: float) -> void:
 	var screen := get_viewport().get_visible_rect().size
-	var P := UiTheme.PIXEL
-	_hints.position = Vector2(8 * P, screen.y - _hints.get_combined_minimum_size().y - 5 * P)
+	var taken := _taken_rects(screen)
+	var scales: Array = HINT_SCALES.filter(func(v: float) -> bool: return v > 0.0 and v <= wanted)
+	scales.reverse()
+	var sizes := {}
+	for scale: float in scales:
+		sizes[scale] = _hints_size(scale)
+	var y := screen.y
+	while y > 0.0:
+		for scale: float in scales:
+			var size: Vector2 = sizes[scale]
+			var top := y - size.y - HINT_MARGIN
+			if top < HINT_MARGIN:
+				continue
+			var x := _free_x(taken, Rect2(0, top - HINT_MARGIN, screen.x, size.y + HINT_MARGIN * 2.0), size.x)
+			if x >= 0.0:
+				_build_hints(scale)
+				_hints.position = Vector2(x, top).round()
+				_hints.size = size
+				_hints.visible = true
+				return
+		y -= HINT_ROW_STEP
+	_hints.visible = false
+
+
+## How big the hints are at a scale (measured once each).
+var _hint_sizes := {}
+func _hints_size(scale: float) -> Vector2:
+	var key := "%s/%s/%s" % [_hints_for, scale, Settings.get_value("language")]
+	if not _hint_sizes.has(key):
+		_build_hints(scale)
+		_hint_sizes[key] = _hints.get_combined_minimum_size()
+	return _hint_sizes[key]
+
+
+## The leftmost x in `strip` where `width` fits clear of every taken rect
+## (-1: nowhere).
+func _free_x(taken: Array[Rect2], strip: Rect2, width: float) -> float:
+	var blocked: Array = []
+	for rect in taken:
+		if rect.intersects(strip):
+			blocked.append([rect.position.x - HINT_MARGIN, rect.end.x + HINT_MARGIN])
+	blocked.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var x := HINT_MARGIN * 2.0
+	for span: Array in blocked:
+		if span[0] - x >= width:
+			return x
+		x = maxf(x, span[1])
+	return x if strip.end.x - HINT_MARGIN * 2.0 - x >= width else -1.0
+
+
+## What is on the screen now that the hints must not cover: the buttons,
+## sliders, words, pictures and windows shown (not the backgrounds filling
+## most of the screen, not the world, not the hints themselves).
+func _taken_rects(screen: Vector2) -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	var big := screen.x * screen.y * 0.4
+	var walk: Array[Node] = [get_tree().root]
+	while not walk.is_empty():
+		var node: Node = walk.pop_back()
+		for child in node.get_children():
+			# (Not the world, its blocks and creatures, nor 3D things; the
+			# game's own windows hang under its 3D scene's root, so it is gone
+			# through.)
+			if child == _cursor_layer or child is VoxelWorld or child is VisualInstance3D or child is Camera3D:
+				continue
+			if child is CanvasItem and not (child as CanvasItem).visible:
+				continue
+			if child is CanvasLayer and not (child as CanvasLayer).visible:
+				continue
+			if child is Control and _counts(child as Control):
+				var control := child as Control
+				# (Scaled ones, like the inventory window: their drawn size.)
+				var rect := control.get_global_transform() * Rect2(Vector2.ZERO, control.size)
+				if rect.size.x * rect.size.y < big and rect.size.x > 0.0 and rect.size.y > 0.0 \
+						and rect.intersects(Rect2(Vector2.ZERO, screen)):
+					rects.append(rect)
+			walk.append(child)
+	return rects
+
+
+func _counts(control: Control) -> bool:
+	if control is Label:
+		return (control as Label).text.strip_edges() != ""
+	return control is BaseButton or control is Range or control is LineEdit or control is TextEdit \
+		or control is RichTextLabel or control is TextureRect or control is Panel or control is PanelContainer \
+		or control is ItemList or control is Hotbar
