@@ -8,7 +8,7 @@ extends RefCounted
 
 const SIZE := 64
 const FILE := "icon.png"
-const MISSING := "res://assets/textures/extra/unused/missing_world_icon.png"
+const MISSING := "res://assets/textures/extra/missing_world_icon.png"
 
 
 static func has_icon(save: WorldSave) -> bool:

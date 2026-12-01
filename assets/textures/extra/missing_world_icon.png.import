@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cvxyfuo0sbouy"
-path="res://.godot/imported/painting_6x3.png-a470d5d76898256360c3a692e9a94f46.ctex"
+uid="uid://bi8jxh0nrvsty"
+path="res://.godot/imported/missing_world_icon.png-dd26628ea531d3ebb1dd02bccbc07dc9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/extra/unused/painting_6x3.png"
-dest_files=["res://.godot/imported/painting_6x3.png-a470d5d76898256360c3a692e9a94f46.ctex"]
+source_file="res://assets/textures/extra/missing_world_icon.png"
+dest_files=["res://.godot/imported/missing_world_icon.png-dd26628ea531d3ebb1dd02bccbc07dc9.ctex"]
 
 [params]
 

@@ -27,7 +27,7 @@ extends RefCounted
 ##   studio screen), title/background.png (a still picture behind the title
 ##   menu instead of the live world), title/bg/panorama0..5.png (a turning
 ##   cube panorama instead), title/shade.png (the shade over it),
-##   gui/creative.png (the creative inventory), art/<name>.png or
+##   gui/inventory_creative.png (the creative inventory), art/<name>.png or
 ##   painting/<name>.png (more paintings, one picture each: Painting),
 ##   gui/controller/<kind>.png (a controller's buttons: GamepadGlyphs),
 ##   gui/touch.png (the phone's buttons: TouchControls).
@@ -85,7 +85,6 @@ const EXTRA_FILES := {
 	"extra/title_logo.png": "title/logo.png",
 	"extra/title_intro.png": "title/intro.png",
 	"extra/title_blur.png": "title/shade.png",
-	"extra/creative.png": "gui/creative.png",
 }
 ## Folders of a pack's sounds, music and discs (the first is the game's
 ## layout, the others Beta's resources folder's).
