@@ -13,6 +13,14 @@ Sections:
 
 ## [Unreleased]
 
+### Added
+
+- A web page for the game (`docs/`, for GitHub Pages): a banner, download buttons, screenshots that open big, what's inside with the game's own item icons, controls and requirements, in English and Russian.
+
+### Fixed
+
+- Zombie hordes: an error when a horde's leader had been freed (unloaded or removed) before the horde was next looked at; the next member now leads.
+
 ## [0.1.7-beta] - 2026-11-30
 
 ### Added

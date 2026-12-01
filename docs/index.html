@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voxel Engine Godot Edition</title>
+<meta name="description" content="A calm voxel world in the spirit of the Beta days: big biomes, zombie hordes, water that behaves, small warm details.">
+<meta property="og:title" content="Voxel Engine Godot Edition">
+<meta property="og:description" content="A calm voxel world in the spirit of the Beta days.">
+<meta property="og:image" content="images/hero.jpg">
+<link rel="icon" href="images/icons/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Where the download buttons go (fill in the itch.io page's address). */
+  :root {
+    --dirt: #2b1d14;
+    --dirt-dark: #1a110b;
+    --stone: #3a3a3a;
+    --panel: rgba(18, 12, 8, 0.82);
+    --panel-edge: #5a4030;
+    --text: #e9e4da;
+    --muted: #b7ab98;
+    --gold: #ffff55;
+    --grass: #6aa84f;
+    --grass-dark: #3f7a2c;
+    --sky: #8fb3ff;
+    --pixel: "Pixelify Sans", "Courier New", monospace;
+    --body: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    color: var(--text);
+    font-family: var(--body);
+    font-size: 17px;
+    line-height: 1.6;
+    background:
+      linear-gradient(180deg, rgba(26,17,11,0) 0, var(--dirt-dark) 60vh),
+      repeating-linear-gradient(45deg, #2a1c13 0 8px, #2f2016 8px 16px);
+    background-color: var(--dirt-dark);
+  }
+  a { color: var(--grass); }
+  h1, h2, h3, .pixel { font-family: var(--pixel); letter-spacing: 0.02em; }
+  h2 {
+    font-size: 2rem;
+    color: var(--gold);
+    text-shadow: 3px 3px 0 #3f3f15;
+    margin: 0 0 1rem;
+  }
+
+  /* Language switch: only the chosen language's blocks show. */
+  html[lang="en"] .ru, html[lang="ru"] .en { display: none !important; }
+
+  /* --- Top bar --- */
+  .bar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+    display: flex; align-items: center; gap: 1.2rem;
+    padding: 0.6rem 1.2rem;
+    background: rgba(12, 8, 5, 0.75);
+    backdrop-filter: blur(6px);
+    border-bottom: 2px solid #000;
+  }
+  .bar .logo { font-family: var(--pixel); font-weight: 700; color: var(--gold); text-decoration: none; font-size: 1.2rem; text-shadow: 2px 2px 0 #3f3f15; }
+  .bar nav { display: flex; gap: 1rem; margin-left: auto; flex-wrap: wrap; }
+  .bar nav a { color: var(--text); text-decoration: none; font-family: var(--pixel); font-size: 1rem; }
+  .bar nav a:hover { color: var(--gold); }
+  .lang {
+    font-family: var(--pixel); background: none; color: var(--text);
+    border: 2px solid var(--panel-edge); padding: 0.1rem 0.6rem; cursor: pointer;
+  }
+  .lang:hover { border-color: var(--gold); color: var(--gold); }
+
+  /* --- Hero --- */
+  .hero {
+    min-height: 92vh;
+    display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start;
+    padding: 6rem 8vw 10vh;
+    background: linear-gradient(180deg, rgba(0,0,0,0.05) 40%, rgba(26,17,11,1) 100%), url("images/hero.jpg") center / cover no-repeat;
+    image-rendering: auto;
+  }
+  .hero h1 {
+    margin: 0; font-size: clamp(2.6rem, 7vw, 5.5rem); line-height: 1;
+    color: var(--gold); text-shadow: 5px 5px 0 #3f3f15;
+  }
+  .hero .edition { font-family: var(--pixel); font-size: clamp(1.2rem, 2.5vw, 2rem); color: #fff; text-shadow: 3px 3px 0 #3f3f3f; margin: 0.4rem 0 1.2rem; }
+  .hero p.tag { max-width: 36rem; font-size: 1.15rem; text-shadow: 0 2px 6px rgba(0,0,0,0.8); margin: 0 0 1.6rem; }
+  .buttons { display: flex; gap: 1rem; flex-wrap: wrap; }
+
+  /* Buttons like the game's: gray stone, light top edge, dark bottom edge. */
+  .btn {
+    display: inline-block; text-decoration: none;
+    font-family: var(--pixel); font-size: 1.15rem; color: #fff;
+    padding: 0.7rem 1.6rem;
+    background: #6f6f6f;
+    border: 2px solid #000;
+    box-shadow: inset 2px 2px 0 #a8a8a8, inset -2px -3px 0 #3c3c3c;
+    text-shadow: 2px 2px 0 #3f3f3f;
+  }
+  .btn:hover { background: #7d86b9; box-shadow: inset 2px 2px 0 #b3b9dc, inset -2px -3px 0 #464d7a; color: var(--gold); }
+  .btn.green { background: var(--grass-dark); box-shadow: inset 2px 2px 0 #7fbf5f, inset -2px -3px 0 #23461a; }
+  .btn.green:hover { background: #4f9a38; color: var(--gold); }
+
+  /* --- Sections --- */
+  main { max-width: 1100px; margin: 0 auto; padding: 0 1.2rem 4rem; }
+  section { margin: 4.5rem 0; }
+  .panel {
+    background: var(--panel);
+    border: 3px solid #000;
+    box-shadow: inset 0 0 0 2px var(--panel-edge);
+    padding: 1.8rem 2rem;
+  }
+  .intro p { font-size: 1.12rem; margin: 0 0 1rem; }
+  .intro p:last-child { margin: 0; }
+
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; }
+  .feature { display: flex; gap: 1rem; align-items: flex-start; }
+  .feature img { width: 48px; height: 48px; image-rendering: pixelated; flex: none; margin-top: 0.2rem; }
+  .feature h3 { margin: 0 0 0.2rem; color: #fff; font-size: 1.25rem; }
+  .feature p { margin: 0; color: var(--muted); }
+
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0.8rem; }
+  .gallery figure { margin: 0; position: relative; cursor: zoom-in; border: 3px solid #000; background: #000; }
+  .gallery img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; transition: transform .25s, filter .25s; }
+  .gallery figure:hover img { transform: scale(1.02); filter: brightness(1.08); }
+  .gallery figcaption {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 1.2rem 0.8rem 0.5rem;
+    font-family: var(--pixel); color: #fff; text-shadow: 2px 2px 0 #000;
+    background: linear-gradient(transparent, rgba(0,0,0,0.75));
+  }
+
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.2rem; }
+  ul.list { margin: 0; padding-left: 1.2rem; }
+  ul.list li { margin: 0.35rem 0; }
+  ul.list li::marker { color: var(--grass); }
+  kbd {
+    font-family: var(--pixel); font-size: 1.05rem; line-height: 1.3;
+    background: #3a3a3a; border: 2px solid #000; box-shadow: inset 1px 1px 0 #6a6a6a, inset -1px -2px 0 #222;
+    padding: 0 0.4rem; color: #fff;
+  }
+  .new { border-left: 6px solid var(--gold); }
+
+  footer { text-align: center; color: var(--muted); padding: 2rem 1rem 3rem; font-size: 0.95rem; }
+  footer .pixel { color: var(--gold); }
+
+  /* --- Big picture (a screenshot clicked) --- */
+  .lightbox {
+    position: fixed; inset: 0; z-index: 20; display: none;
+    background: rgba(0,0,0,0.88); align-items: center; justify-content: center; cursor: zoom-out;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 94vw; max-height: 88vh; border: 3px solid #000; }
+  .lightbox .caption { position: absolute; bottom: 4vh; font-family: var(--pixel); font-size: 1.3rem; color: #fff; text-shadow: 2px 2px 0 #000; }
+
+  @media (max-width: 640px) {
+    .bar nav { display: none; }
+    .lang { margin-left: auto; }
+    .hero { padding: 5rem 1.2rem 8vh; min-height: 80vh; }
+    .panel { padding: 1.2rem; }
+    h2 { font-size: 1.6rem; }
+  }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <a class="logo" href="#top">Voxel Engine</a>
+  <nav>
+    <a href="#about"><span class="en">About</span><span class="ru">Об игре</span></a>
+    <a href="#screens"><span class="en">Screenshots</span><span class="ru">Скриншоты</span></a>
+    <a href="#features"><span class="en">Features</span><span class="ru">Возможности</span></a>
+    <a href="#download"><span class="en">Download</span><span class="ru">Скачать</span></a>
+  </nav>
+  <button class="lang" id="lang" title="English / Русский">RU</button>
+</header>
+
+<div class="hero" id="top">
+  <h1>Voxel Engine</h1>
+  <div class="edition">Godot Edition</div>
+  <p class="tag">
+    <span class="en">A calm voxel world in the spirit of the Beta days — big biomes, quiet evenings, dangerous nights and lots of small warm details.</span>
+    <span class="ru">Спокойный воксельный мир в духе времён Beta — огромные биомы, тихие вечера, опасные ночи и много тёплых мелочей.</span>
+  </p>
+  <div class="buttons">
+    <a class="btn green itch-link" href="#download"><span class="en">Download free</span><span class="ru">Скачать бесплатно</span></a>
+    <a class="btn" href="https://github.com/MishaelS/voxel-engine">GitHub</a>
+  </div>
+</div>
+
+<main>
+
+  <section id="about" class="panel intro">
+    <h2><span class="en">About the game</span><span class="ru">Об игре</span></h2>
+    <div class="en">
+      <p>Have you ever felt that you like Minecraft, but its current direction is not entirely clear? In the endless race for content, one begins to miss that minimalist simplicity that once captivated millions of players — the calm, unhurried pace and leisurely survival, when you simply enjoy the process.</p>
+      <p><strong>Voxel Engine Godot Edition</strong> is my attempt to keep that feeling: the look and pace of the Beta era, with ideas of my own and a few gentle touches from newer versions — a place to simply be, explore and build.</p>
+    </div>
+    <div class="ru">
+      <p>Бывало ли у вас чувство, что вы любите Minecraft, но нынешнее направление его развития не совсем понятно? В бесконечной гонке за контентом начинаешь скучать по той самой минималистичной простоте, что когда-то покорила миллионы игроков, — по неторопливому ритму и спокойному выживанию, когда просто наслаждаешься процессом.</p>
+      <p><strong>Voxel Engine Godot Edition</strong> — моя попытка сохранить это чувство: облик и ритм эпохи Beta, мои собственные идеи и несколько бережных штрихов из новых версий. Место, где можно просто быть, исследовать и строить.</p>
+    </div>
+  </section>
+
+  <section id="screens">
+    <h2><span class="en">Screenshots</span><span class="ru">Скриншоты</span></h2>
+    <div class="gallery">
+      <figure data-full="images/01_sunset.jpg"><img loading="lazy" src="images/01_sunset_small.jpg" alt=""><figcaption><span class="en">Sunset over the hills</span><span class="ru">Закат над холмами</span></figcaption></figure>
+      <figure data-full="images/02_glacier_and_taiga.jpg"><img loading="lazy" src="images/02_glacier_and_taiga_small.jpg" alt=""><figcaption><span class="en">Glacier and snowy taiga, far to the north</span><span class="ru">Ледник и снежная тайга далеко на севере</span></figcaption></figure>
+      <figure data-full="images/03_cavern_lake.jpg"><img loading="lazy" src="images/03_cavern_lake_small.jpg" alt=""><figcaption><span class="en">A lake in a cavern, lit by glowing ores</span><span class="ru">Подземное озеро в свете руды</span></figcaption></figure>
+      <figure data-full="images/04_horde_at_dusk.jpg"><img loading="lazy" src="images/04_horde_at_dusk_small.jpg" alt=""><figcaption><span class="en">A horde comes at dusk</span><span class="ru">В сумерках приходит орда</span></figcaption></figure>
+      <figure data-full="images/05_swamp.jpg"><img loading="lazy" src="images/05_swamp_small.jpg" alt=""><figcaption><span class="en">Swamps with humps and puddles</span><span class="ru">Болота с кочками и лужами</span></figcaption></figure>
+      <figure data-full="images/06_third_person.jpg"><img loading="lazy" src="images/06_third_person_small.jpg" alt=""><figcaption><span class="en">Evening by the river</span><span class="ru">Вечер у реки</span></figcaption></figure>
+      <figure data-full="images/07_river_valley.jpg"><img loading="lazy" src="images/07_river_valley_small.jpg" alt=""><figcaption><span class="en">River valley</span><span class="ru">Речная долина</span></figcaption></figure>
+      <figure data-full="images/08_water_in_blocks.jpg"><img loading="lazy" src="images/08_water_in_blocks_small.jpg" alt=""><figcaption><span class="en">Stairs, slabs and trapdoors in water</span><span class="ru">Ступеньки, полублоки и люки в воде</span></figcaption></figure>
+      <figure data-full="images/09_glowing_ores.jpg"><img loading="lazy" src="images/09_glowing_ores_small.jpg" alt=""><figcaption><span class="en">Redstone and glowstone ore</span><span class="ru">Руда красного камня и светопыли</span></figcaption></figure>
+    </div>
+  </section>
+
+  <section id="features" class="panel">
+    <h2><span class="en">What's inside</span><span class="ru">Что внутри</span></h2>
+    <div class="features">
+      <div class="feature"><img src="images/icons/worlds.png" alt=""><div>
+        <h3><span class="en">Wide, living worlds</span><span class="ru">Большие живые миры</span></h3>
+        <p><span class="en">Big biomes from glaciers far to the north to marshy swamps, deep ravines, lakes in caverns and clay on the river beds.</span><span class="ru">Огромные биомы: от ледников далеко на севере до болот, глубокие ущелья, подземные озёра и глина на дне рек.</span></p>
+      </div></div>
+      <div class="feature"><img src="images/icons/water.png" alt=""><div>
+        <h3><span class="en">Water that behaves</span><span class="ru">Вода, которая ведёт себя правильно</span></h3>
+        <p><span class="en">Stairs, slabs, trapdoors, fences and doors can stand in water and hold it; currents wash away torches and plants.</span><span class="ru">Ступеньки, полублоки, люки, заборы и двери держат воду; течение смывает факелы и растения.</span></p>
+      </div></div>
+      <div class="feature"><img src="images/icons/nights.png" alt=""><div>
+        <h3><span class="en">Nights to remember</span><span class="ru">Ночи, которые запоминаются</span></h3>
+        <p><span class="en">Zombies gather into hordes, share what they see and find their way around your walls. The longer you live, the more often they come.</span><span class="ru">Зомби собираются в орды, делятся тем, что видят, и обходят стены. Чем дольше вы живёте, тем чаще они приходят.</span></p>
+      </div></div>
+      <div class="feature"><img src="images/icons/details.png" alt=""><div>
+        <h3><span class="en">Small, warm details</span><span class="ru">Тёплые мелочи</span></h3>
+        <p><span class="en">Leaves drifting down from trees, mist after long rain, ash over torches, shining specks in ores, round shadows under everything.</span><span class="ru">Падающие листья, туман после долгого дождя, пепел над факелами, светящаяся руда, круглые тени под всем.</span></p>
+      </div></div>
+      <div class="feature"><img src="images/icons/survival.png" alt=""><div>
+        <h3><span class="en">Survival with a twist</span><span class="ru">Выживание с изюминкой</span></h3>
+        <p><span class="en">Food heals little by little, rotten flesh may make you sick, golden tools mine blocks whole, arrows stay stuck in you.</span><span class="ru">Еда лечит постепенно, гнилая плоть может отравить, золото добывает блоки целиком, стрелы застревают в теле.</span></p>
+      </div></div>
+      <div class="feature"><img src="images/icons/redstone.png" alt=""><div>
+        <h3><span class="en">The classic toolbox</span><span class="ru">Классический набор</span></h3>
+        <p><span class="en">Redstone, minecarts, boats, farms, beds, jukeboxes and new music discs.</span><span class="ru">Красный камень, вагонетки, лодки, фермы, кровати, проигрыватели и новые пластинки.</span></p>
+      </div></div>
+      <div class="feature"><img src="images/icons/together.png" alt=""><div>
+        <h3><span class="en">Play together</span><span class="ru">Играйте вместе</span></h3>
+        <p><span class="en">Host a world for your friends or run a dedicated server.</span><span class="ru">Откройте мир друзьям или запустите выделенный сервер.</span></p>
+      </div></div>
+      <div class="feature"><img src="images/icons/yours.png" alt=""><div>
+        <h3><span class="en">Make it yours</span><span class="ru">Под себя</span></h3>
+        <p><span class="en">Beta-style texture packs, Classic or Dynamic lighting with real shadows, game rules, commands and a World Diorama of your builds.</span><span class="ru">Наборы текстур в стиле Beta, классическое или динамическое освещение с тенями, правила, команды и «Диорама мира».</span></p>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="panel new">
+    <h2><span class="en">New in 0.1.7</span><span class="ru">Новое в 0.1.7</span></h2>
+    <ul class="list en">
+      <li>Zombie hordes and night hordes; rare skeletons without a bow.</li>
+      <li>Ravines, cavern lakes, clay disks and glowstone ore in new worlds.</li>
+      <li>Blocks that hold water; trapdoors on floors and ceilings; stone, dirt and grass slabs.</li>
+      <li>Gradual healing with pink hearts, poisoning, golden tools with a Silk Touch feel.</li>
+      <li>Three music discs with new tracks.</li>
+    </ul>
+    <ul class="list ru">
+      <li>Орды зомби и ночные орды; редкие скелеты без лука.</li>
+      <li>Ущелья, подземные озёра, глиняные диски и руда светопыли в новых мирах.</li>
+      <li>Блоки, которые держат воду; люки на полу и потолке; каменные, земляные и травяные полублоки.</li>
+      <li>Постепенное лечение с розовыми сердцами, отравление, золотые инструменты с «шёлковым касанием».</li>
+      <li>Три пластинки с новыми треками.</li>
+    </ul>
+  </section>
+
+  <section class="two">
+    <div class="panel">
+      <h2><span class="en">Controls</span><span class="ru">Управление</span></h2>
+      <ul class="list en">
+        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk, <kbd>Space</kbd> jump, <kbd>Shift</kbd> sneak</li>
+        <li><kbd>LMB</kbd> break, <kbd>RMB</kbd> place / use, <kbd>MMB</kbd> pick block</li>
+        <li><kbd>E</kbd> inventory, <kbd>Q</kbd> drop, <kbd>1</kbd>–<kbd>9</kbd> hotbar</li>
+        <li>Creative: double <kbd>Space</kbd> to fly, <kbd>Ctrl</kbd> faster</li>
+        <li><kbd>F2</kbd> screenshot, <kbd>F5</kbd> third person, <kbd>F6</kbd> diorama, <kbd>T</kbd> chat</li>
+      </ul>
+      <ul class="list ru">
+        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ходьба, <kbd>Пробел</kbd> прыжок, <kbd>Shift</kbd> красться</li>
+        <li><kbd>ЛКМ</kbd> ломать, <kbd>ПКМ</kbd> ставить / использовать, <kbd>СКМ</kbd> выбрать блок</li>
+        <li><kbd>E</kbd> инвентарь, <kbd>Q</kbd> выбросить, <kbd>1</kbd>–<kbd>9</kbd> панель</li>
+        <li>Творческий: двойной <kbd>Пробел</kbd> — полёт, <kbd>Ctrl</kbd> — быстрее</li>
+        <li><kbd>F2</kbd> скриншот, <kbd>F5</kbd> вид от третьего лица, <kbd>F6</kbd> диорама, <kbd>T</kbd> чат</li>
+      </ul>
+    </div>
+    <div class="panel" id="download">
+      <h2><span class="en">Download</span><span class="ru">Скачать</span></h2>
+      <p class="en">Free, for Windows, macOS (Apple Silicon and Intel) and Linux (x86_64 and ARM64). A graphics card with Vulkan (on a Mac: Metal).</p>
+      <p class="ru">Бесплатно, для Windows, macOS (Apple Silicon и Intel) и Linux (x86_64 и ARM64). Нужна видеокарта с Vulkan (на Mac — Metal).</p>
+      <div class="buttons">
+        <a class="btn green itch-link" href="#"><span class="en">Get it on itch.io</span><span class="ru">Скачать на itch.io</span></a>
+        <a class="btn" href="https://github.com/MishaelS/voxel-engine">GitHub</a>
+      </div>
+      <p class="en" style="color:var(--muted);margin-top:1rem">The game is in beta: worlds are kept between versions, but things may still change.</p>
+      <p class="ru" style="color:var(--muted);margin-top:1rem">Игра в бета-версии: миры сохраняются между версиями, но что-то ещё может меняться.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="pixel">Voxel Engine Godot Edition</div>
+  <div><span class="en">Made by MishaelS with Godot. Not affiliated with Mojang or Microsoft.</span><span class="ru">Сделано MishaelS на Godot. Не связано с Mojang и Microsoft.</span></div>
+</footer>
+
+<div class="lightbox" id="lightbox"><img alt=""><div class="caption"></div></div>
+
+<script>
+  // The itch.io page (the download buttons go there).
+  const ITCH_URL = "";
+  document.querySelectorAll(".itch-link").forEach(a => { if (ITCH_URL) a.href = ITCH_URL; });
+
+  // Language: the visitor's own (Russian or English), remembered once chosen.
+  const html = document.documentElement;
+  const button = document.getElementById("lang");
+  function setLang(code) {
+    html.lang = code;
+    button.textContent = code === "en" ? "RU" : "EN";
+    try { localStorage.setItem("lang", code); } catch (e) {}
+  }
+  let saved = null;
+  try { saved = localStorage.getItem("lang"); } catch (e) {}
+  setLang(saved || ((navigator.language || "en").toLowerCase().startsWith("ru") ? "ru" : "en"));
+  button.addEventListener("click", () => setLang(html.lang === "en" ? "ru" : "en"));
+
+  // Screenshots open big; a click or Esc closes them.
+  const box = document.getElementById("lightbox");
+  document.querySelectorAll(".gallery figure").forEach(f => f.addEventListener("click", () => {
+    box.querySelector("img").src = f.dataset.full;
+    box.querySelector(".caption").textContent = f.querySelector("figcaption ." + html.lang).textContent;
+    box.classList.add("open");
+  }));
+  box.addEventListener("click", () => box.classList.remove("open"));
+  document.addEventListener("keydown", e => { if (e.key === "Escape") box.classList.remove("open"); });
+</script>
+</body>
+</html>

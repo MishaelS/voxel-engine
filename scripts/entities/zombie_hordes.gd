@@ -116,7 +116,7 @@ func _update(players: Array) -> void:
 				m.horde = null
 			hordes.erase(horde)
 			continue
-		if not horde.members.has(horde.leader):
+		if not is_instance_valid(horde.leader) or not horde.members.has(horde.leader): # (a leader gone: freed)
 			horde.leader = horde.members[0]
 			horde.path.clear()
 	# Gathering: zombies near the players, close together.
