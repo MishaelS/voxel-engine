@@ -27,6 +27,7 @@ Sections:
 - Options -> Texture Packs laid out anew: an "Apply Texture Packs" button on top (when the choice differs from the packs in use; it restarts the game, in a world after asking and saving it), then "Selected Texture Packs" (numbered, arrows to move them, a "-" to take one off, Default under them) and "Available Texture Packs" (a "+" to put one on) that fold like the other groups; rows dark, framed under the mouse; Beta's colour codes in pack.txt ("§" and a letter) are shown in their colours.
 - New pictures in gui.png (below Beta's part; a texture pack's gui.png without them keeps the game's): the creative inventory's two tabs (darker, lighter under the mouse, the one shown like the window), the achievement plate (the modern game's toast, instead of one drawn in code) and the locked hotbar slot while carrying a chest (a padlock on grey, instead of a drawn one).
 - The phone controls' button pictures are all in one picture now, gui/touch.png (assets/textures/extra/touch/ removed; a texture pack can have its own gui/touch.png).
+- Pictures the game doesn't use are gone from assets/textures/extra/ (the old creative inventory, the unused/ folder, a Pixelmator file): smaller builds. The missing world icon moved up out of unused/.
 
 ### Fixed
 
