@@ -19,6 +19,8 @@ Sections:
 
 ### Fixed
 
+- Saves: a column of the world is written to a temporary file first and put in place of the old one only once whole, so a crash or power cut while saving leaves the old column instead of half a one. A saved column that can't be read (damaged) is no longer silently generated again over the old file: the file is set aside as `<x>.<z>.bin.bad` (a warning in the log) so what was there can still be recovered.
+- Saves: damaged dropped-item entries in a save are skipped instead of an error on load.
 - Zombie hordes: an error when a horde's leader had been freed (unloaded or removed) before the horde was next looked at; the next member now leads.
 
 ## [0.1.7-beta] - 2026-11-30

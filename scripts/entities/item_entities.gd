@@ -146,8 +146,10 @@ func load_state(saved: Array) -> void:
 		if entry is int:
 			base = entry
 			continue
-		var id := Items.from_save(entry[0], base)
-		if (entry as Array).size() >= 5 and Items.exists(id):
+		if not (entry is Array) or (entry as Array).size() < 5 or not (entry[0] is int or entry[0] is float):
+			continue # (a damaged entry: skipped)
+		var id := Items.from_save(int(entry[0]), base)
+		if Items.exists(id):
 			_park_entry([id, entry[1], entry[2], entry[3], entry[4]])
 	if world:
 		for column: Vector2i in _parked.keys():

@@ -285,6 +285,8 @@ class GenerationJob:
 		var blocks := given
 		if blocks.is_empty() and save and save.has_column(column):
 			blocks = save.load_column(column) # generated or changed before: saved
+			if blocks.is_empty():
+				save.set_aside_column(column) # damaged: kept aside, not overwritten
 		if blocks.size() == WorldGenerator.LEGACY_VOLUME:
 			# Saved 128 high: air above (classic), or up onto the deep layer (old).
 			blocks = generator.convert_legacy(column.x, column.y, blocks)

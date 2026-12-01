@@ -315,9 +315,45 @@ func load_column(column: Vector2i) -> PackedInt32Array:
 	return PackedInt32Array()
 
 
+## Written to a temporary file first and put in place of the old one only
+## once whole: a crash in the middle leaves the old column, not half a one.
+## (Where the swap is refused, e.g. a file still open on Windows: written in
+## place as before.)
 func save_column(column: Vector2i, blocks: PackedInt32Array) -> void:
 	if remote:
 		return
-	var file := FileAccess.open_compressed(_column_path(column), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
-	if file:
-		file.store_buffer(blocks.to_byte_array())
+	var final_path := _column_path(column)
+	var temp_path := final_path + ".tmp"
+	if _write_column(temp_path, blocks):
+		if DirAccess.rename_absolute(temp_path, final_path) == OK:
+			return
+		DirAccess.remove_absolute(temp_path)
+	if not _write_column(final_path, blocks):
+		push_error("Could not save column %s (%s)" % [column, final_path])
+
+
+static func _write_column(file_path: String, blocks: PackedInt32Array) -> bool:
+	var file := FileAccess.open_compressed(file_path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	if file == null:
+		return false
+	var stored := file.store_buffer(blocks.to_byte_array())
+	file.close()
+	return stored
+
+
+## A saved column that cannot be read (damaged): moved aside as
+## "<x>.<z>.bin.bad" (".bad2", ... if there is one already) instead of being
+## overwritten by a newly generated one, so what was there can still be
+## recovered. Returns the new name ("" if it could not be moved).
+func set_aside_column(column: Vector2i) -> String:
+	var from := _column_path(column)
+	var to := from + ".bad"
+	var n := 1
+	while FileAccess.file_exists(to):
+		n += 1
+		to = from + ".bad%d" % n
+	if DirAccess.rename_absolute(from, to) != OK:
+		push_error("Column %s cannot be read and could not be set aside (%s)" % [column, from])
+		return ""
+	push_warning("Column %s cannot be read: set aside as %s and generated again" % [column, to.get_file()])
+	return to
