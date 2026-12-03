@@ -37,6 +37,8 @@ var alpha := 0.0
 var measured_tps := 0.0
 ## Average milliseconds spent per tick (smoothed).
 var mspt := 0.0
+## How long the last tick took (ms), unsmoothed (DebugGraphs).
+var last_tick_ms := 0.0
 ## Ticks dropped because the game could not keep up.
 var skipped_ticks := 0
 
@@ -130,4 +132,5 @@ func _run_tick() -> void:
 	tick_count += 1
 	_tps_window_ticks += 1
 	var tick_ms := (Time.get_ticks_usec() - start_us) / 1000.0
+	last_tick_ms = tick_ms
 	mspt = lerpf(mspt, tick_ms, 0.1)

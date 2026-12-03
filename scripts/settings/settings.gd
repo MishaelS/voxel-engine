@@ -169,6 +169,7 @@ func _register_all() -> void:
 	define("animations", Setting.toggle("hand_animation", "Hand Animation", true))
 	# Other.
 	define("other", Setting.toggle("debug_screen", "Debug Screen (F3)", false))
+	define("other", Setting.toggle("debug_graphs", "Debug Graphs (F3+2)", false))
 	define("other", Setting.toggle("background_fps", "Reduce FPS in Background", true))
 	# World Diorama (F6) and its screenshots (F7); the controls are in its view.
 	define("isometric", Setting.range_of("iso_area", "Area", 1, 16, 4) \

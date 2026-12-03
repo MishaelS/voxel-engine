@@ -55,6 +55,11 @@ const CATALOG_ROWS := 9
 ## The creative window's scrollbar (container5.png): its track and the
 ## thumb's picture (in the texture's top right corner), in texture pixels.
 const SCROLL_TRACK := Rect2i(156, 18, 12, 160)
+## The catalog's grid (window pixels): its slots scroll through it smoothly,
+## cut off at its edges.
+const CATALOG_GRID := Rect2i(7, 17, 144, 162)
+## How fast the catalog glides to where it is scrolled (higher: sooner).
+const SCROLL_EASE := 18.0
 const SCROLL_THUMB := Rect2i(176, 0, 12, 15)
 const CREATIVE_WINDOW := Rect2i(0, 0, 176, 208)
 ## The creative window's hotbar (texture pixels from the top).
@@ -92,7 +97,12 @@ var _last_point := Vector2.ZERO
 var _craft_width := 2
 var _craft := Inventory.new(9)
 var _catalog := PackedInt32Array()
+## The catalog's first row shown (whole rows) and, smooth, where it is now
+## and where it glides to (rows, fractions too).
 var _scroll := 0
+var _scroll_pos := 0.0
+var _scroll_target := 0.0
+var _catalog_clip: Control
 var _thumb: TextureRect
 var _dragging_scroll := false
 ## The chest's or furnace's block entity (VoxelWorld.block_entity).
@@ -333,6 +343,12 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if _open and _mode == Mode.FURNACE:
 		_update_furnace_progress()
+	if _open and _creative and _catalog_clip and _scroll_pos != _scroll_target:
+		# Gliding to where it was scrolled, slower as it gets there.
+		_scroll_pos = lerpf(_scroll_pos, _scroll_target, 1.0 - exp(-SCROLL_EASE * _delta))
+		if absf(_scroll_target - _scroll_pos) < 0.002:
+			_scroll_pos = _scroll_target
+		_apply_scroll()
 	if _open and _touch_slot != NO_TOUCH and Time.get_ticks_msec() - _touch_time >= LONG_TAP_MS:
 		_touch_tap(true)
 
@@ -346,6 +362,7 @@ func _build() -> void:
 	_hover = -1
 	_flame = null
 	_thumb = null
+	_catalog_clip = null
 	_dragging_scroll = false
 	_arrow = null
 	_reset_drags()
@@ -418,13 +435,36 @@ func _build() -> void:
 				main_y = -1 # only the hotbar
 				hotbar_y = CREATIVE_HOTBAR_Y
 				_title("Creative", Vector2(8, 6))
-				for i in CATALOG_COLUMNS * CATALOG_ROWS:
-					_add_slot(Kind.CATALOG, i, Vector2i(8 + (i % CATALOG_COLUMNS) * 18, 18 + (i / CATALOG_COLUMNS) * 18))
+				# A row more than fits, moved by the fraction scrolled and cut
+				# off at the grid's edges: the catalog glides.
+				_catalog_clip = Control.new()
+				_catalog_clip.clip_contents = true
+				_catalog_clip.position = Vector2(CATALOG_GRID.position) * P
+				_catalog_clip.size = Vector2(CATALOG_GRID.size) * P
+				_catalog_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				_window.add_child(_catalog_clip)
+				# Its slots' frames move with them (one cut from the window's
+				# picture, behind each slot).
+				var frame := AtlasTexture.new()
+				frame.atlas = _window.texture
+				frame.region = Rect2(Vector2(CATALOG_GRID.position) * P, Vector2(18, 18) * P)
+				for i in CATALOG_COLUMNS * (CATALOG_ROWS + 1):
+					var back := TextureRect.new()
+					back.texture = frame
+					back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					back.name = "Frame%d" % i
+					_catalog_clip.add_child(back)
+				for i in CATALOG_COLUMNS * (CATALOG_ROWS + 1):
+					_add_slot(Kind.CATALOG, i, Vector2i(8 + (i % CATALOG_COLUMNS) * 18, 18 + (i / CATALOG_COLUMNS) * 18),
+						null, _catalog_clip)
 				_thumb = TextureRect.new()
 				_thumb.texture = thumb_texture
 				_thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				_window.add_child(_thumb)
-				_scroll = clampi(_scroll, 0, _max_scroll())
+				_scroll_target = clampf(_scroll_target, 0.0, _max_scroll())
+				_scroll_pos = clampf(_scroll_pos, 0.0, _max_scroll())
+				_scroll = floori(_scroll_pos)
+				_layout_catalog()
 			else:
 				# Beta 1.7.3's inventory.png (ContainerPlayer's slots), the
 				# player standing in its black box under them.
@@ -520,10 +560,10 @@ func _title(text: String, pos: Vector2) -> void:
 	_window.add_child(label)
 
 
-func _add_slot(kind: Kind, index: int, pos: Vector2i, inventory: Inventory = null) -> void:
+func _add_slot(kind: Kind, index: int, pos: Vector2i, inventory: Inventory = null, parent: Control = null) -> void:
 	var view := ItemSlotView.new()
-	view.position = Vector2(pos) * P
-	_window.add_child(view)
+	view.position = Vector2(pos) * P - (parent.position if parent else Vector2.ZERO)
+	(parent if parent else _window).add_child(view)
 	_slots.append({"kind": kind, "index": index, "pos": pos, "view": view, "inventory": inventory})
 
 
@@ -628,7 +668,7 @@ func _refresh() -> void:
 	_update_drag_marks(planned.keys())
 	if _creative and _thumb:
 		var room := SCROLL_TRACK.size.y - SCROLL_THUMB.size.y
-		var t := _scroll / float(_max_scroll()) if _max_scroll() > 0 else 0.0
+		var t := _scroll_pos / float(_max_scroll()) if _max_scroll() > 0 else 0.0
 		_thumb.position = Vector2(SCROLL_TRACK.position.x, SCROLL_TRACK.position.y + roundi(t * room)) * P
 	# (Phone: where the finger last was; there is no mouse to ask)
 	_update_hover(_last_point if GameInput.touch else get_local_mouse_position())
@@ -658,8 +698,7 @@ func _gui_input(event: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				if _creative:
 					var step := -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1
-					_scroll = clampi(_scroll + step, 0, _max_scroll())
-					_refresh()
+					_scroll_target = clampf(roundf(_scroll_target) + step, 0.0, _max_scroll())
 			MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE:
 				_press(event)
 		accept_event()
@@ -941,6 +980,38 @@ func _clone(slot: Dictionary) -> void:
 	_held_damage = content[2]
 
 
+## Puts the catalog where it has glided to: its rows moved by the fraction,
+## the items again when a whole row has gone by, the scrollbar, the slot
+## under the mouse.
+func _apply_scroll() -> void:
+	if _scroll != floori(_scroll_pos):
+		_scroll = floori(_scroll_pos)
+		_layout_catalog()
+		_refresh()
+		return
+	_layout_catalog()
+	if _thumb:
+		var room := SCROLL_TRACK.size.y - SCROLL_THUMB.size.y
+		var t := _scroll_pos / float(_max_scroll()) if _max_scroll() > 0 else 0.0
+		_thumb.position = Vector2(SCROLL_TRACK.position.x, SCROLL_TRACK.position.y + roundi(t * room)) * P
+	_update_hover(_last_point if GameInput.touch else get_local_mouse_position())
+
+
+func _layout_catalog() -> void:
+	var shift := (_scroll_pos - floorf(_scroll_pos)) * 18.0
+	for slot in _slots:
+		if slot.kind != Kind.CATALOG:
+			continue
+		var index: int = slot.index
+		var pos := Vector2(8 + (index % CATALOG_COLUMNS) * 18, 18 + (index / CATALOG_COLUMNS) * 18 - shift)
+		slot.pos = pos
+		var at := ((pos - Vector2(CATALOG_GRID.position)) * P).round()
+		(slot.view as Control).position = at
+		var back := _catalog_clip.get_node_or_null("Frame%d" % index) as Control
+		if back:
+			back.position = at - Vector2(P, P)
+
+
 ## How far the catalog scrolls (rows past the first page).
 func _max_scroll() -> int:
 	return maxi(ceili(_catalog.size() / float(CATALOG_COLUMNS)) - CATALOG_ROWS, 0)
@@ -955,16 +1026,15 @@ func _on_scrollbar(point: Vector2) -> bool:
 func _scroll_to(point: Vector2) -> void:
 	var local_y := _window_local(point).y / P - SCROLL_TRACK.position.y - SCROLL_THUMB.size.y * 0.5
 	var room := float(SCROLL_TRACK.size.y - SCROLL_THUMB.size.y)
-	var scroll := roundi(clampf(local_y / room, 0.0, 1.0) * _max_scroll())
-	if scroll != _scroll:
-		_scroll = scroll
-		_refresh()
+	_scroll_target = clampf(local_y / room, 0.0, 1.0) * _max_scroll()
 
 
 func _slot_at(point: Vector2) -> int:
 	var local := _window_local(point) / P
 	for i in _slots.size():
-		var pos: Vector2i = _slots[i].pos
+		var pos := Vector2(_slots[i].pos)
+		if _slots[i].kind == Kind.CATALOG and not Rect2(CATALOG_GRID).has_point(local):
+			continue # (cut off: not there)
 		if local.x >= pos.x - 1 and local.x < pos.x + 17 and local.y >= pos.y - 1 and local.y < pos.y + 17:
 			return i
 	return -1
@@ -981,7 +1051,12 @@ func _update_hover(point: Vector2) -> void:
 	var id := Blocks.AIR
 	var damage := 0
 	if _hover >= 0:
-		_highlight.position = Vector2(slot.pos) * P
+		# (A catalog slot half scrolled out: lit only where it shows.)
+		var lit := Rect2(Vector2(slot.pos), Vector2(16, 16))
+		if slot.kind == Kind.CATALOG:
+			lit = lit.intersection(Rect2(CATALOG_GRID))
+		_highlight.position = lit.position * P
+		_highlight.size = lit.size * P
 		var content := _content(slot)
 		id = content[0]
 		damage = content[2]

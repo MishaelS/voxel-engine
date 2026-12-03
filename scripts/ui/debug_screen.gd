@@ -58,15 +58,21 @@ func _ready() -> void:
 	_box.content_margin_top = 0
 	_box.content_margin_bottom = 0
 
+	_graphs = DebugGraphs.new()
+	_graphs.world = world
+	_graphs.visible = false
+	add_child(_graphs)
 	_left = _column(Control.PRESET_TOP_LEFT, Control.GROW_DIRECTION_END)
 	_right = _column(Control.PRESET_TOP_RIGHT, Control.GROW_DIRECTION_BEGIN)
 
 
 ## F3 held: B (debug builds) shows or hides the hitboxes (HitboxView) like
-## the modern game's F3+B; F3 alone, let go, turns this screen on or off.
+## the modern game's F3+B, 2 the graphs (DebugGraphs, the "debug_graphs"
+## setting); F3 alone, let go, turns this screen on or off.
 var _f3_down := false
 var _f3_combo := false
 var _hitboxes: HitboxView
+var _graphs: DebugGraphs
 
 
 func _input(event: InputEvent) -> void:
@@ -81,6 +87,13 @@ func _input(event: InputEvent) -> void:
 			and (event as InputEventKey).physical_keycode == KEY_B and OS.is_debug_build():
 		_f3_combo = true
 		_toggle_hitboxes()
+		get_viewport().set_input_as_handled()
+	elif _f3_down and event is InputEventKey and event.pressed and not event.echo \
+			and (event as InputEventKey).physical_keycode == KEY_2:
+		_f3_combo = true
+		Settings.set_value("debug_graphs", not Settings.get_value("debug_graphs"))
+		if not shown:
+			Settings.set_value("debug_screen", true) # (the graphs are part of it)
 		get_viewport().set_input_as_handled()
 
 
@@ -101,6 +114,7 @@ func _toggle_hitboxes() -> void:
 func _process(_delta: float) -> void:
 	if not visible:
 		return
+	_graphs.visible = shown and bool(Settings.get_value("debug_graphs"))
 	var now := Time.get_ticks_msec()
 	if now < _next_refresh_ms:
 		return
