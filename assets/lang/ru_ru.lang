@@ -1224,3 +1224,7 @@ Small=Маленькие
 Large=Крупные
 Medium=Средние
 Debug Graphs (F3+2)=Графики отладки (F3+2)
+Upscaling=Масштабирование
+Bilinear=Билинейное
+FSR 1.0=FSR 1.0
+Dynamic Resolution=Динамическое разрешение

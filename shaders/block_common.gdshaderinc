@@ -6,7 +6,11 @@
 //            glowing specks: its colorful pixels full bright, the gray
 //            ones lit as usual - lit redstone ore, glowstone ore)
 //   COLOR  - rgb: tint (linear, biome colors included), a: smooth sky light / 15
-//   CUSTOM0 - r: smooth block light / 15 (torches, lava: BlockLight)
+//   CUSTOM0 - r: smooth block light / 15 (torches, lava: BlockLight);
+//            g: 1 for a joined face (greedy meshing: its UV runs over
+//            several blocks, the tile repeats in each); b: how a joined
+//            face's blocks turn their tile at random (1: turned, 2:
+//            mirrored, worked out per block here; 0: not)
 // Brightness is computed here like the classic game: the brighter of sky
 // light minus the night's darkness (sky_darkness, levels) and block light,
 // through the classic light curve; times the corner's ambient occlusion.
@@ -43,6 +47,11 @@ instance uniform float entity_light = -1.0;
 varying flat vec2 tile_layers;
 varying float block_ao;
 varying float block_glow;
+// Joined faces: [joined, random turn kind]; where the pixel is in the world
+// and the way the face looks (which block a pixel is in).
+varying flat vec2 block_joined;
+varying vec3 block_world;
+varying flat vec3 block_face;
 
 // The vertex part every block shader runs: tile layers and AO.
 #ifdef CLASSIC_GAMMA
@@ -53,7 +62,7 @@ const vec4 CLASSIC_AO = vec4(0.4, 0.6, 0.8, 1.0);
 #else
 #define BLOCK_AO(level) mix(1.0, ao_levels[level], ao_strength)
 #endif
-#define BLOCK_VERTEX tile_layers = vec2(floor(UV2.x + 0.01), UV2.y); block_ao = BLOCK_AO(clamp(int(fract(UV2.x + 0.01) * 4.0 + 0.5), 0, 3)); block_glow = CUSTOM0.r;
+#define BLOCK_VERTEX tile_layers = vec2(floor(UV2.x + 0.01), UV2.y); block_ao = BLOCK_AO(clamp(int(fract(UV2.x + 0.01) * 4.0 + 0.5), 0, 3)); block_glow = CUSTOM0.r; block_joined = floor(CUSTOM0.gb * 255.0 + 0.5); block_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; block_face = mat3(MODEL_MATRIX) * NORMAL;
 
 #ifndef BLOCK_CUSTOM_VERTEX
 void vertex() {
@@ -76,13 +85,45 @@ float light_brightness(float level01) {
 #endif
 }
 
+// A joined face: the place in its block's tile, and that block's random
+// turn (the same kinds as ChunkMesher's: tops turn or turn half round,
+// sides mirror), the gradients turned with it (mipmaps stay right).
+vec2 joined_uv(vec2 uv, inout vec2 gx, inout vec2 gy) {
+	vec2 local = fract(uv);
+	int kind = int(block_joined.y);
+	if (kind == 0) {
+		return local;
+	}
+	ivec3 b = ivec3(floor(block_world - normalize(block_face) * 0.5));
+	uint h = (uint(b.x) * 3129871u) ^ (uint(b.z) * 116129781u) ^ uint(b.y);
+	h = h * h * 42317861u + h * 11u;
+	int turn = int((h >> 16u) & 7u) & (kind == 1 ? 3 : 6);
+	bool top = abs(block_face.y) > 0.5 * length(block_face);
+	int quarter = top ? (turn & 3) : 0;
+	if ((turn & 4) != 0) {
+		local.x = 1.0 - local.x;
+		gx.x = -gx.x;
+		gy.x = -gy.x;
+	}
+	for (int k = 0; k < quarter; k++) {
+		local = vec2(1.0 - local.y, local.x);
+		gx = vec2(-gx.y, gx.x);
+		gy = vec2(-gy.y, gy.x);
+	}
+	return local;
+}
+
 // Returns linear albedo (rgb) and coverage (a).
 vec4 block_albedo(vec2 uv, vec4 vertex_color) {
-	vec4 base = texture(tiles, vec3(uv, tile_layers.x));
+	vec2 gx = dFdx(uv);
+	vec2 gy = dFdy(uv);
+	bool joined = block_joined.x > 0.5;
+	vec2 at = joined ? joined_uv(uv, gx, gy) : uv;
+	vec4 base = joined ? textureGrad(tiles, vec3(at, tile_layers.x), gx, gy) : texture(tiles, vec3(uv, tile_layers.x));
 	vec3 rgb;
 	if (tile_layers.y >= 0.0) {
 		// Overlay (e.g. grass fringe on dirt): tint applies to the overlay only.
-		vec4 overlay = texture(tiles, vec3(uv, tile_layers.y));
+		vec4 overlay = joined ? textureGrad(tiles, vec3(at, tile_layers.y), gx, gy) : texture(tiles, vec3(uv, tile_layers.y));
 		rgb = mix(base.rgb, overlay.rgb * vertex_color.rgb, overlay.a);
 	} else if (tile_layers.y < -2.5) {
 		rgb = base.rgb; // -3: not tinted (the grass block's dirt bottom)

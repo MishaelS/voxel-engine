@@ -21,6 +21,8 @@ Sections:
 - Paintings from texture packs: a pack on with art/<name>.png or painting/<name>.png pictures (one painting each, like the modern games' packs) adds them to the paintings that can be hung, their size in blocks by their pixels (16 a block, or the pack's terrain.png tile; 1 to 4 blocks a side); a pack's art/backing.png is the back of the paintings. A pack's painting hung and the pack later taken off stays on the wall, blank and the same size, and shows again when the pack is back. The game itself has no new pictures.
 - Controller button hints: their size is a setting (Options -> Controls -> Controller -> Button Hints: Off, Small, Medium, Large), and they never cover the screen's buttons, windows, words or the hotbar: they sit as low as a free row lets them (left first, in a gap), smaller down to Small where the row is narrow, above a window if nothing lower is free, hidden if nowhere fits.
 - Debug graphs on the F3 screen (F3+2 shows or hides them; Options -> General -> Other -> Debug Graphs): in its bottom right, the frame time (bars colored by 60 / 30 fps), the game tick time (its 50 ms budget marked), the world's work on the main thread each frame (stacked: streaming, generation, light, meshing, culling), the chunk jobs waiting on the worker threads and the memory used.
+- Upscaling (Options -> Video -> Quality): a Render Scale under 100% is stretched to the window with AMD FSR 1.0 (sharper) or plainly (Bilinear).
+- Dynamic Resolution (Options -> Video -> Performance, off by default): the Render Scale goes down a step at a time (to half of it at most) while frames take longer than the screen's refresh rate or the frame cap allows, and back up when there is room again; it goes by the GPU's time where the renderer measures it (Vulkan), so a moment of loading the world doesn't lower it. F3 shows the scale used.
 
 ### Changed
 
@@ -30,6 +32,7 @@ Sections:
 - The phone controls' button pictures are all in one picture now, gui/touch.png (assets/textures/extra/touch/ removed; a texture pack can have its own gui/touch.png).
 - Pictures the game doesn't use are gone from assets/textures/extra/ (the old creative inventory, the unused/ folder, a Pixelmator file): smaller builds. The missing world icon moved up out of unused/.
 - The creative inventory's catalog scrolls smoothly: the wheel, the scrollbar and a controller's right stick move it, and it glides there a pixel at a time (slowing as it arrives), its slots and their frames cut off at the grid's edges.
+- Greedy meshing: alike faces of full blocks (the same tile, tint and light at every corner) and still water's level surface are joined into larger rectangles when a chunk is built, the tile repeated in each block by the shader (random texture rotation worked out per block there): about a fifth fewer vertices and less video memory at the same look (at render distance 16: 5.5 to 4.4 million vertices, 302 to 247 MB of video memory).
 
 ### Fixed
 

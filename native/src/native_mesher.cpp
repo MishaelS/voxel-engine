@@ -92,6 +92,54 @@ const Vector3 CROSS_QUADS[4][4] = {
 	{ { CROSS_HIGH, 1, CROSS_LOW }, { CROSS_LOW, 1, CROSS_HIGH }, { CROSS_LOW, 0, CROSS_HIGH }, { CROSS_HIGH, 0, CROSS_LOW } },
 };
 
+// Greedy meshing: full cube faces that are alike all over (the same tile,
+// overlay, tint, and the same light, block light and ambient occlusion at
+// all four corners) are joined, a slice of the chunk at a time, into larger
+// rectangles; their UVs run over the blocks (0..width, 0..height) and the
+// shader repeats the tile in each block (CUSTOM0 g = 1) and turns each
+// block's tile itself when the block's texture is turned at random (CUSTOM0
+// b: 1 turns, 2 mirrors), so the world looks the same with far fewer
+// vertices. Everything else is built a face at a time as before.
+struct FaceKey {
+	float tile = 0.0f, overlay = 0.0f;
+	float r = 0.0f, g = 0.0f, b = 0.0f, a = 0.0f;
+	int glow = 0;
+	int rotation = 0;
+	// Still water's surface: its height (of the block) and a copy facing down.
+	float height = 1.0f;
+	bool water = false;
+	bool valid = false;
+	bool same(const FaceKey &o) const {
+		return o.valid && tile == o.tile && overlay == o.overlay && r == o.r && g == o.g && b == o.b && a == o.a &&
+				glow == o.glow && rotation == o.rotation && height == o.height && water == o.water;
+	}
+};
+
+// A face's axes: the one it faces along, the one its UV x runs along (corner
+// 0 to 1) and the one its UV y runs along (corner 1 to 2).
+struct FaceAxes {
+	int normal[6], u[6], v[6];
+	FaceAxes() {
+		for (int f = 0; f < 6; f++) {
+			const int *n = FACE_OFFSETS[f];
+			normal[f] = n[0] != 0 ? 0 : (n[1] != 0 ? 1 : 2);
+			for (int k = 0; k < 3; k++) {
+				if (FACE_CORNERS[f][0][k] != FACE_CORNERS[f][1][k])
+					u[f] = k;
+				if (FACE_CORNERS[f][1][k] != FACE_CORNERS[f][2][k])
+					v[f] = k;
+			}
+		}
+	}
+};
+const FaceAxes AXES;
+
+constexpr int MASK_SIZE = 6 * SIZE * SIZE * SIZE;
+
+inline int mask_index(int face, int slice, int a, int b) {
+	return ((face * SIZE + slice) * SIZE + a) * SIZE + b;
+}
+
 inline int delta(int x, int y, int z) {
 	return x + P * z + P2 * y;
 }
@@ -275,10 +323,86 @@ struct Input {
 	Vector3i at;
 };
 
+// The waiting faces joined into rectangles, a slice of a face direction at a
+// time (greedy: as wide as alike faces go, then as tall as whole rows of them
+// go), each emitted as one quad; the mask is left empty.
+void emit_joined(std::vector<FaceKey> &mask, const std::vector<int> &waiting, Surface &s) {
+	if (waiting.empty())
+		return;
+	bool slices[6][SIZE] = {};
+	for (const int m : waiting)
+		slices[m / (SIZE * SIZE * SIZE)][(m / (SIZE * SIZE)) % SIZE] = true;
+	for (int face = 0; face < 6; face++) {
+		const int nu = AXES.normal[face], au = AXES.u[face], av = AXES.v[face];
+		for (int slice = 0; slice < SIZE; slice++) {
+			if (!slices[face][slice])
+				continue;
+			for (int a = 0; a < SIZE; a++)
+				for (int b = 0; b < SIZE; b++) {
+					FaceKey &key = mask[mask_index(face, slice, a, b)];
+					if (!key.valid)
+						continue;
+					const FaceKey k = key;
+					int w = 1;
+					while (a + w < SIZE && k.same(mask[mask_index(face, slice, a + w, b)]))
+						w++;
+					int h = 1;
+					for (bool grow = true; grow && b + h < SIZE; ) {
+						for (int x = 0; x < w; x++)
+							if (!k.same(mask[mask_index(face, slice, a + x, b + h)])) {
+								grow = false;
+								break;
+							}
+						if (grow)
+							h++;
+					}
+					for (int y = 0; y < h; y++)
+						for (int x = 0; x < w; x++)
+							mask[mask_index(face, slice, a + x, b + y)].valid = false;
+					const int start = int(s.vertices.size());
+					for (int c = 0; c < 4; c++) {
+						const Vector3 &corner = FACE_CORNERS[face][c];
+						float pos[3];
+						pos[nu] = float(slice) + (face == 0 && corner[nu] > 0.5f ? k.height : corner[nu]);
+						pos[au] = float(a) + corner[au] * float(w);
+						pos[av] = float(b) + corner[av] * float(h);
+						s.add(Vector3(pos[0], pos[1], pos[2]), NORMALS[face], Vector2(k.tile, k.overlay),
+								Color(k.r, k.g, k.b, k.a), k.glow);
+						s.glow[(start + c) * 4 + 1] = 1; // (joined: the tile repeats per block)
+						s.glow[(start + c) * 4 + 2] = uint8_t(k.rotation);
+						s.uvs.push_back(Vector2(CORNER_UVS[c].x * float(w), CORNER_UVS[c].y * float(h)));
+					}
+					s.quad_indices(start);
+					if (k.water) {
+						// Seen from under the water too (as a face at a time does).
+						const int below = int(s.vertices.size());
+						for (int c = 0; c < 4; c++) {
+							const int v = start + c;
+							s.vertices.push_back(s.vertices[v]);
+							s.normals.push_back(NORMALS[1]);
+							s.layers.push_back(s.layers[v]);
+							s.colors.push_back(s.colors[v]);
+							for (int byte = 0; byte < 4; byte++)
+								s.glow.push_back(s.glow[v * 4 + byte]);
+							s.uvs.push_back(s.uvs[v]);
+						}
+						const int order[6] = { 0, 2, 1, 0, 3, 2 };
+						for (int o : order)
+							s.indices.push_back(below + o);
+					}
+				}
+		}
+	}
+}
+
 void build_layer(const Tables &t, const Input &in, const std::vector<int> &cells, bool smooth, bool use_ao, Surface &s) {
 	const int32_t *padded = in.padded;
 	const uint8_t *light = in.light;
 	const uint8_t *block_light = in.block_light;
+	// The faces waiting to be joined (greedy meshing), per face and slice.
+	thread_local std::vector<FaceKey> mask(MASK_SIZE);
+	thread_local std::vector<int> waiting;
+	waiting.clear();
 	for (const int i : cells) {
 		const int id = padded[i];
 		Color tint = t.tints[id];
@@ -413,9 +537,10 @@ void build_layer(const Tables &t, const Input &in, const std::vector<int> &cells
 			const bool flowing_top = face == 0 && flow != Vector2();
 			const double tile = flowing_top ? t.face_tiles[id * 6 + 2] : t.face_tiles[index];
 			const float overlay = float(t.face_overlays[index]);
-			const int start = int(s.vertices.size());
 			const int front_light = light[front];
 			const int front_glow = block_light[front];
+			int corner_ao[4];
+			double corner_level[4], corner_glow[4];
 			int ao_sum_02 = 0, ao_sum_13 = 0;
 			for (int c = 0; c < 4; c++) {
 				int ao = 3;
@@ -455,10 +580,43 @@ void build_layer(const Tables &t, const Input &in, const std::vector<int> &cells
 					if (!use_ao)
 						ao = 3;
 				}
+				corner_ao[c] = ao;
+				corner_level[c] = level;
+				corner_glow[c] = glow_level;
 				if (c == 0 || c == 2)
 					ao_sum_02 += ao;
 				else
 					ao_sum_13 += ao;
+			}
+			// A full cube's face lit alike at all four corners, its tile not
+			// turned by the block (uv mode 0), or still water's level surface:
+			// kept to be joined.
+			const bool still_surface = is_liquid && face == 0 && sloped && !flowing_top &&
+					corner_heights[0] == corner_heights[1] && corner_heights[0] == corner_heights[2] &&
+					corner_heights[0] == corner_heights[3];
+			if (((!is_liquid && top >= 1.0) || still_surface) && t.uv_mode[index] == 0 && !flowing_top &&
+					corner_ao[0] == corner_ao[1] && corner_ao[0] == corner_ao[2] && corner_ao[0] == corner_ao[3] &&
+					corner_level[0] == corner_level[1] && corner_level[0] == corner_level[2] && corner_level[0] == corner_level[3] &&
+					corner_glow[0] == corner_glow[1] && corner_glow[0] == corner_glow[2] && corner_glow[0] == corner_glow[3]) {
+				const int coords[3] = { i % P - 1, i / P2 - 1, (i / P) % P - 1 };
+				const int m = mask_index(face, coords[AXES.normal[face]], coords[AXES.u[face]], coords[AXES.v[face]]);
+				FaceKey &key = mask[m];
+				key.valid = true;
+				key.tile = float(tile + corner_ao[0] * 0.25);
+				key.overlay = overlay;
+				key.r = tint.r;
+				key.g = tint.g;
+				key.b = tint.b;
+				key.a = float(corner_level[0] / MAX_LIGHT);
+				key.glow = int(std::llround(corner_glow[0] * 17.0));
+				key.rotation = turn >= 0 ? (variants == TURN ? 1 : 2) : 0;
+				key.height = still_surface ? corner_heights[0] : 1.0f;
+				key.water = still_surface;
+				waiting.push_back(m);
+				continue;
+			}
+			const int start = int(s.vertices.size());
+			for (int c = 0; c < 4; c++) {
 				Vector3 corner = FACE_CORNERS[face][c];
 				if (corner.y > 0.5f) {
 					if (sloped)
@@ -466,8 +624,8 @@ void build_layer(const Tables &t, const Input &in, const std::vector<int> &cells
 					else if (top < 1.0)
 						corner.y = float(top);
 				}
-				s.add(origin + corner, NORMALS[face], Vector2(float(tile + ao * 0.25), overlay),
-						Color(tint.r, tint.g, tint.b, float(level / MAX_LIGHT)), int(std::llround(glow_level * 17.0)));
+				s.add(origin + corner, NORMALS[face], Vector2(float(tile + corner_ao[c] * 0.25), overlay),
+						Color(tint.r, tint.g, tint.b, float(corner_level[c] / MAX_LIGHT)), int(std::llround(corner_glow[c] * 17.0)));
 			}
 			int mode = t.uv_mode[index];
 			if (turn >= 0)
@@ -527,6 +685,7 @@ void build_layer(const Tables &t, const Input &in, const std::vector<int> &cells
 			}
 		}
 	}
+	emit_joined(mask, waiting, s);
 }
 
 } // namespace

@@ -276,8 +276,10 @@ func _right_lines() -> PackedStringArray:
 	var window := get_window()
 	lines.append("Display: %dx%d, GUI scale %.1f" % [window.size.x, window.size.y, window.content_scale_factor])
 	lines.append(RenderingServer.get_video_adapter_name())
-	lines.append("Render scale: %s, AA: %s" % [
-		Settings.get_setting("render_scale").display_value(),
+	lines.append("Render scale: %d%%%s, %s, AA: %s" % [
+		roundi(get_viewport().scaling_3d_scale * 100.0),
+		" (dynamic)" if Settings.get_value("dynamic_resolution") else "",
+		Settings.get_setting("upscaling").display_value(),
 		Settings.get_setting("antialiasing").display_value()])
 	var pack := ShaderPacks.current
 	lines.append("Shaders: %s (%s)" % [pack.name, pack.base_label()] if pack else "Shaders: none")

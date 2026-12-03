@@ -34,6 +34,18 @@ var _settings := {}       # key -> Setting
 var _categories := {}     # category -> Array[Setting] (registration order)
 var _values := {}         # key -> value
 var _loading := false
+## Dynamic Resolution: the part of the Render Scale used now (0.5..1 of it),
+## the frame time it is judged by (smoothed, ms) and how long to wait before
+## the next step (s); a step down makes the next step up wait longer.
+var _dynamic_scale := 1.0
+var _dynamic_ms := 0.0
+var _dynamic_wait := 0.0
+var _dynamic_up_wait := DYNAMIC_UP_SECONDS
+var _dynamic_last_up := false
+const DYNAMIC_STEP := 0.05
+const DYNAMIC_LOWEST := 0.5
+const DYNAMIC_DOWN_SECONDS := 0.5
+const DYNAMIC_UP_SECONDS := 3.0
 ## The texture packs on (TexturePacks), the first wins; picked in Options ->
 ## Texture Packs, used from the next start. Saved by name.
 var texture_packs := PackedStringArray()
@@ -154,10 +166,17 @@ func _register_all() -> void:
 	define("quality", Setting.range_of("ambient_occlusion", "Ambient Occlusion", 0, 100, 100, 10) \
 		.format_with(func(v: float) -> String: return Lang.t("OFF") if v <= 0.0 else "%d%%" % int(v)))
 	define("quality", Setting.toggle("random_rotation", "Random Texture Rotation", true))
+	# How a lower Render Scale is stretched to the window: plainly, or with
+	# AMD FSR 1.0 (sharper; both renderers have it).
+	define("quality", Setting.choice("upscaling", "Upscaling", PackedStringArray(["Bilinear", "FSR 1.0"]), 1))
 
 	# Performance: how much work per frame.
 	define("performance", Setting.range_of("render_scale", "Render Scale", 50, 100, 100, 5) \
 		.format_with(func(v: float) -> String: return "%d%%" % int(v)))
+	# Dynamic Resolution: the Render Scale goes down (to 50% at most) while
+	# frames take longer than the screen or the frame cap allows, and back up
+	# when there is room again (_update_dynamic_resolution).
+	define("performance", Setting.toggle("dynamic_resolution", "Dynamic Resolution", false))
 	define("performance", Setting.toggle("cave_culling", "Cave Culling", true))
 	define("performance", Setting.choice("chunk_updates", "Chunk Updates",
 		PackedStringArray(["1", "2", "4", "8", "16", "32"]), 4).format_with(
@@ -356,7 +375,14 @@ func _apply_global(key: String, value: Variant) -> void:
 			elif key == "max_fps":
 				Engine.max_fps = MAX_FPS_CHOICES[value]
 		"render_scale":
+			_dynamic_scale = 1.0
 			viewport.scaling_3d_scale = value / 100.0
+		"upscaling":
+			viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if value == 1 else Viewport.SCALING_3D_MODE_BILINEAR
+		"dynamic_resolution":
+			_dynamic_scale = 1.0
+			_dynamic_wait = 0.0
+			viewport.scaling_3d_scale = get_value("render_scale") / 100.0
 		"antialiasing":
 			viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if value == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 			viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][value]
@@ -369,3 +395,54 @@ func _apply_global(key: String, value: Variant) -> void:
 		"control_mode":
 			GameInput.set_touch(value == 1 and phone_mode_available)
 			_apply_gui_scale()
+
+
+func _process(delta: float) -> void:
+	if get_value("dynamic_resolution"):
+		_update_dynamic_resolution(delta)
+
+
+## Dynamic Resolution: judged by the GPU's time for a frame where the
+## renderer measures it (Vulkan), else by the frame's time; the goal is the
+## frame cap, or the screen's refresh rate without one. Too slow for half a
+## second: a step lower; fast enough again for a while: a step higher (a
+## step up that was too much, straight back down, makes the next wait twice
+## as long, so it does not go up and down all the time).
+func _update_dynamic_resolution(delta: float) -> void:
+	var viewport := get_viewport()
+	if viewport == null:
+		return
+	var rid := viewport.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(rid, true)
+	var gpu_ms := RenderingServer.viewport_get_measured_render_time_gpu(rid)
+	var ms := gpu_ms if gpu_ms > 0.0 else delta * 1000.0
+	_dynamic_ms = ms if _dynamic_ms == 0.0 else lerpf(_dynamic_ms, ms, 0.1)
+	var cap: int = MAX_FPS_CHOICES[get_value("max_fps")]
+	var rate := DisplayServer.screen_get_refresh_rate()
+	var target_fps := float(cap) if cap > 0 else (rate if rate > 0.0 else 60.0)
+	if cap > 0 and rate > 0.0:
+		target_fps = minf(target_fps, rate)
+	var budget := 1000.0 / target_fps
+	_dynamic_wait -= delta
+	if _dynamic_wait > 0.0:
+		return
+	var old := _dynamic_scale
+	if _dynamic_ms > budget * 1.1 and _dynamic_scale > DYNAMIC_LOWEST:
+		_dynamic_scale = maxf(_dynamic_scale - DYNAMIC_STEP, DYNAMIC_LOWEST)
+		_dynamic_wait = DYNAMIC_DOWN_SECONDS
+		if _dynamic_last_up: # (up, then straight back down: wait longer next time)
+			_dynamic_up_wait = minf(_dynamic_up_wait * 2.0, 30.0)
+		_dynamic_last_up = false
+	elif _dynamic_ms < budget * (0.8 if gpu_ms > 0.0 else 1.03) and _dynamic_scale < 1.0:
+		_dynamic_scale = minf(_dynamic_scale + DYNAMIC_STEP, 1.0)
+		_dynamic_wait = _dynamic_up_wait
+		_dynamic_last_up = true
+	elif _dynamic_scale >= 1.0:
+		_dynamic_up_wait = DYNAMIC_UP_SECONDS
+	if _dynamic_scale != old:
+		viewport.scaling_3d_scale = get_value("render_scale") / 100.0 * _dynamic_scale
+
+
+## Dynamic Resolution's scale now (1 = all of the Render Scale), for F3.
+func dynamic_scale() -> float:
+	return _dynamic_scale if get_value("dynamic_resolution") else 1.0
