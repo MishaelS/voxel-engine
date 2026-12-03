@@ -88,7 +88,8 @@ func set_isometric(enabled: bool) -> void:
 	var atmosphere := Atmosphere.find(get_tree())
 	if atmosphere:
 		atmosphere.isometric = enabled
-	# The area cut out of the world: solid walls on its sides, nothing beyond.
+	# The area cut out of the world: nothing beyond it, its sides open (no
+	# walls: the fog round the player hides the cut).
 	if world:
 		world.set_edge_radius(int(Settings.get_value("iso_area")))
 		if not _rendering:
@@ -266,7 +267,7 @@ func render_isometric() -> void:
 	var was_open := isometric
 	if not was_open:
 		world.set_edge_radius(radius)
-	world.culling_enabled = false # the cut sides must be solid
+	world.culling_enabled = false # (the whole area shows)
 	world.set_open_edges(true)
 	var waited := 0.0
 	while world.edges_pending() > 0 and waited < 20.0:

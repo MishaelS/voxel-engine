@@ -33,6 +33,7 @@ Sections:
 - Pictures the game doesn't use are gone from assets/textures/extra/ (the old creative inventory, the unused/ folder, a Pixelmator file): smaller builds. The missing world icon moved up out of unused/.
 - The creative inventory's catalog scrolls smoothly: the wheel, the scrollbar and a controller's right stick move it, and it glides there a pixel at a time (slowing as it arrives), its slots and their frames cut off at the grid's edges.
 - Greedy meshing: alike faces of full blocks (the same tile, tint and light at every corner) and still water's level surface are joined into larger rectangles when a chunk is built, the tile repeated in each block by the shader (random texture rotation worked out per block there): about a fifth fewer vertices and less video memory at the same look (at render distance 16: 5.5 to 4.4 million vertices, 302 to 247 MB of video memory).
+- World Diorama (F6): its fog is round the player now, not from the far camera: clear round them and thicker toward the area's sides (more Fog, nearer it starts), drawn over the picture by the land's distance from the player across the ground (RadialFog). The area's sides are left open, no stone walls on the cut.
 
 ### Fixed
 

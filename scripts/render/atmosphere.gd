@@ -66,6 +66,7 @@ var sky_darkness := 0.0
 var lightning_flash := 0.0
 var snapshot := false
 
+var _radial_fog: RadialFog
 var _clouds: Clouds
 var _overlay: ColorRect
 var _water_picture := false # (a texture pack's misc/water.png)
@@ -86,6 +87,9 @@ func _ready() -> void:
 	add_child(WaterAnimation.new())
 	add_child(LavaAnimation.new())
 	add_child(FireAnimation.new())
+	_radial_fog = RadialFog.new()
+	_radial_fog.name = "RadialFog"
+	add_child(_radial_fog)
 	_clouds = Clouds.new()
 	_clouds.name = "Clouds"
 	_clouds.camera = player.camera if player else null
@@ -214,6 +218,7 @@ func _update_fog(to_sun: Vector3) -> void:
 	var environment := world_environment.environment
 	# Under water the fog covers the sky too: everything far is deep water.
 	var from_far := isometric or snapshot # the isometric camera is far away: no water / lava fog
+	_radial_fog.visible = false # (the diorama's, below)
 	environment.fog_sky_affect = 1.0 if (underwater or in_lava) and not from_far else 0.0
 	if in_lava and not from_far:
 		environment.fog_enabled = true
@@ -243,14 +248,17 @@ func _update_fog(to_sun: Vector3) -> void:
 	environment.fog_depth_curve = clampf(log(at_half) / log(clampf(half_way, 0.05, 0.95)), 0.5, 3.0)
 	if from_far:
 		environment.fog_depth_curve = 1.0
-		# Measured from the diorama's camera, DISTANCE blocks from the area's
-		# middle: Fog thickens from the far side of the area toward the near.
+		# Round the player, not from the diorama's far camera (RadialFog):
+		# clear round them, thickening toward the area's sides, whole before
+		# them, so the cut of the land is hidden; more Fog, nearer it starts.
 		var amount: float = Settings.get_value("iso_fog_amount") / 100.0
 		var area := mini(int(Settings.get_value("iso_area")), world.render_distance if world else 8)
-		var extent := (area + 0.5) * ChunkData.SIZE * sqrt(2.0)
-		environment.fog_enabled = amount > 0.0
-		environment.fog_depth_begin = IsometricCamera.DISTANCE + extent * (1.0 - 1.8 * amount)
-		environment.fog_depth_end = environment.fog_depth_begin + extent * (2.4 - 1.6 * amount)
+		var reach := (area + 0.5) * ChunkData.SIZE # (from the player to the area's side)
+		environment.fog_enabled = false
+		if amount > 0.0 and player:
+			var end := reach * (1.0 - 0.25 * amount)
+			_radial_fog.set_fog(player.global_position, end * (1.0 - 0.8 * amount), end, environment.fog_light_color)
+			_radial_fog.visible = true
 		return
 	if _mist_shown > 0.0 and environment.fog_enabled:
 		# The mist of a long rain: the fog close round the player, pale gray,

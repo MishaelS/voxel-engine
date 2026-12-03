@@ -156,9 +156,9 @@ var _camera_chunk := Vector3i(0, -1000, 0)
 var culled_chunks := 0
 ## Off while something looks at the world from elsewhere (isometric
 ## screenshots see the cut sides of the loaded area).
-## While on, chunks at the edge of the drawn area are meshed as if nothing
-## were beyond it, so the area's sides are solid walls (isometric
-## screenshots); see set_open_edges().
+## While on (the world diorama), only the chunks of the drawn area show and
+## all of them are loaded; its sides are left open, no walls (the diorama's
+## fog round the player hides the cut: RadialFog); see set_open_edges().
 var open_edges := false
 var culling_enabled := true:
 	set(value):
@@ -2536,8 +2536,6 @@ func _start_mesh_jobs() -> void:
 					var offset := Vector3i(dx, dy, dz)
 					if offset != Vector3i.ZERO:
 						var neighbor: ChunkData = _chunks.get(coord + offset)
-						if open_edges and not _in_render_radius(Vector2i(coord.x + dx, coord.z + dz)):
-							neighbor = null # beyond the edge counts as air: solid side walls
 						job.neighbors[offset] = neighbor.blocks if neighbor else PackedInt32Array()
 						job.neighbor_light[offset] = neighbor.light if neighbor else PackedByteArray()
 						job.neighbor_block_light[offset] = neighbor.block_light if neighbor else PackedByteArray()
@@ -2736,8 +2734,6 @@ func _apply_mesh(job: MeshJob) -> void:
 ## Radius in chunks of the drawn area while the edges are open (the world
 ## diorama's Area; -1: the render distance). Chunks beyond it are hidden.
 var edge_radius := -1
-## The edge columns last re-meshed with walls (to restore when they move).
-var _open_edge_columns: Array[Vector2i] = []
 
 
 func _edge_radius() -> int:
@@ -2760,7 +2756,7 @@ func _edge_columns() -> Array[Vector2i]:
 	return result
 
 
-## Re-meshes the edge columns with (or without) solid side walls.
+## Shows only the drawn area (open) or everything again.
 func set_open_edges(open: bool) -> void:
 	open_edges = open
 	if open:
@@ -2779,20 +2775,8 @@ func set_edge_radius(radius: int) -> void:
 		_refresh_edges()
 
 
-## Re-meshes the old and the new edge columns (walls on or off) and shows
-## or hides the chunks beyond the edge.
+## Shows or hides the chunks beyond the edge (the next culling pass).
 func _refresh_edges() -> void:
-	var columns: Array[Vector2i] = _open_edge_columns.duplicate()
-	_open_edge_columns.clear()
-	if open_edges:
-		_open_edge_columns = _edge_columns()
-	columns.append_array(_edge_columns())
-	for column: Vector2i in columns:
-		for k in WorldGenerator.HEIGHT_CHUNKS:
-			var coord := Vector3i(column.x, k, column.y)
-			if _chunks.has(coord):
-				_dirty[coord] = true
-	_mesh_scan_needed = true
 	_cull_dirty = true
 	_cull_timer = 0.0
 
