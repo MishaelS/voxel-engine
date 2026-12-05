@@ -13,6 +13,8 @@ Sections:
 
 ## [Unreleased]
 
+## [0.1.8-beta] - 2026-12-05
+
 ### Added
 
 - A web page for the game (`docs/`, for GitHub Pages): a banner, download buttons, screenshots that open big, what's inside with the game's own item icons, controls and requirements, in English and Russian.
@@ -1015,7 +1017,8 @@ Sections:
 - Input actions in project settings: `move_*`, `sprint`.
 - README describing running, controls, and structure.
 
-[Unreleased]: https://github.com/MishaelS/voxel-engine/compare/v0.1.7-beta...HEAD
+[Unreleased]: https://github.com/MishaelS/voxel-engine/compare/v0.1.8-beta...HEAD
+[0.1.8-beta]: https://github.com/MishaelS/voxel-engine/compare/v0.1.7-beta...v0.1.8-beta
 [0.1.7-beta]: https://github.com/MishaelS/voxel-engine/compare/v0.1.6-beta...v0.1.7-beta
 [0.1.6-beta]: https://github.com/MishaelS/voxel-engine/compare/v0.1.5-beta...v0.1.6-beta
 [0.1.5-beta]: https://github.com/MishaelS/voxel-engine/compare/v0.1.4-beta...v0.1.5-beta
